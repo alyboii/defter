@@ -101,8 +101,8 @@ def last_price(symbol):
     return None if h.empty else float(h.iloc[-1])
 
 
-def build_notes(daily, fx, fills, orders, cash, divs):
-    """'Kenar notları': sattıklarım sonra ne oldu, ve defterden küçük gerçekler."""
+def build_notes(fx, fills):
+    """'Kenar notları': en büyük satış günü ve sattıktan sonra yükselenler."""
     sells = fills[fills.side == "sell"].copy()
     sells["now"] = [last_price(s) for s in sells.symbol]
     sells = sells.dropna(subset=["now"])
@@ -125,27 +125,7 @@ def build_notes(daily, fx, fills, orders, cash, divs):
     regret = [dict(symbol=x.symbol, market=x.market, date=x.datetime.strftime("%Y-%m-%d"), sold=r(x.avg_price),
                    now=r(x.now), pct=r(x.after * 100, 0), ccy=x.currency, qty=r(x.filled_qty, 2)) for x in up.itertuples()]
 
-    # 3) Küçük gerçekler
-    dates = pd.Series(sorted(fills.datetime.dt.normalize().unique()))
-    gaps = dates.diff().dt.days
-    gi = int(gaps.idxmax())
-    mins = fills.datetime.dt.hour * 60 + fills.datetime.dt.minute
-    night = fills.loc[mins.idxmin()]
-    tiny = fills[fills.currency == "USD"].sort_values("gross_amount").iloc[0]
-    fxb = cash[cash.type == "döviz alış"].sort_values("exec_dt")
-    last = daily.iloc[-1]
-    facts = dict(
-        pause=dict(days=int(gaps.max()), start=dates[gi - 1].strftime("%Y-%m-%d"), end=dates[gi].strftime("%Y-%m-%d")),
-        night=dict(dt=night.datetime.strftime("%Y-%m-%d %H:%M"), symbol=night.symbol, side=night.side),
-        tiny=dict(symbol=tiny.symbol, usd=r(tiny.gross_amount), fee=r(tiny.fee), pct=r(tiny.fee / tiny.gross_amount * 100, 0)),
-        unfilled=dict(n=int((orders.status != "filled").sum()), of=int(len(orders))),
-        fractional=dict(n=int((fills.filled_qty % 1 != 0).sum()), of=int(len(fills))),
-        divs=dict(n=int(len(divs)), **{k: r(v) for k, v in divs.groupby("currency").net.sum().items()}),
-        lira=dict(first=r(fxb.usdtry_rate.iloc[0]), first_date=fxb.exec_dt.iloc[0].strftime("%Y-%m-%d"),
-                  now=r(fx.iloc[-1]), pct=r((1 - fxb.usdtry_rate.iloc[0] / fx.iloc[-1]) * 100, 0)),
-        cash=dict(pct=r(last.cash_usd / last.total_usd * 100, 0), usd=r(last.cash_usd, 0)),
-    )
-    return dict(big_sale=big_sale, regret=regret, facts=facts)
+    return dict(big_sale=big_sale, regret=regret)
 
 
 def main():
@@ -214,7 +194,7 @@ def main():
 
     # --- içgörüler
     insights = build_insights(daily, fx, fills, fifo)
-    notes = build_notes(daily, fx, fills, orders, cash, divs)
+    notes = build_notes(fx, fills)
     act = daily[daily.total_try > 50]
     yr = act.loc[str(y)]
     mret = (1 + yr.daily_return.fillna(0)).resample("ME").prod() - 1

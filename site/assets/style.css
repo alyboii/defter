@@ -549,21 +549,10 @@ body.load-failed .load-error { display: block; }
 .rg-v { text-align: right; font-weight: 700; color: var(--w-orange); font-size: 17px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.facts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.fact { border-radius: var(--r-card); padding: 20px 20px 18px; background: var(--ink-1); border: 1px solid var(--line); position: relative; overflow: hidden; }
-.fact::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
-.fact.f0 { --c: var(--w-blue); } .fact.f1 { --c: var(--w-orange); } .fact.f2 { --c: var(--w-aqua); } .fact.f3 { --c: var(--w-yellow); }
-.fact b { display: block; font: 800 34px/1 var(--font-display); letter-spacing: -0.03em; color: var(--c); }
-.fact p { margin: 10px 0 0; color: var(--text-2); font-size: 13.5px; line-height: 1.45; }
-
 @media (max-width: 1060px) {
   .notes > .card { grid-column: 1 / -1; }
-  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 680px) {
-  .facts { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .fact { padding: 16px 14px 14px; }
-  .fact b { font-size: 26px; }
   .rg { grid-template-columns: minmax(0, 1fr) 56px; }
   .rg-p { grid-column: 1; grid-row: 2; }
   .rg-v { grid-row: 1 / span 2; grid-column: 2; }
