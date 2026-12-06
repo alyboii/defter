@@ -27,7 +27,6 @@ def signed(v: float, d: int = 1) -> str:
 
 
 AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
-TIPLER = {"sabir": "Sabırlı Bahçıvan", "kesir": "Kesirli Koleksiyoncu", "dolar": "Dolar Avcısı", "gece": "Gece Kuşu"}
 
 
 def build_html(S: dict) -> str:
@@ -37,16 +36,17 @@ def build_html(S: dict) -> str:
     vs = W.get("vs")
     times = f"×{tr(vs[1]['avg'] / vs[0]['avg'], 1)}" if vs else f"{W['active_days']}"
     times_l = "ortalama emrim büyüdü" if vs else "aktif gün"
-    tiles = [
-        ("#338ced", f"{W['trades']}", "işlem"),
-        ("#e76624", W["top_symbol"], "yılın hissesi"),
+    vol = vs[1]["volume"] if vs else W["volume_try"]
+    hero = [("#338ced", f"{W['trades']}", "işlem"), ("#e76624", W["top_symbol"], "yılın hissesi")]
+    small = [
         ("#00a888", AYLAR[W["best_month"]["m"] - 1], f"en iyi ay, {signed(W['best_month']['pct'])}"),
         ("#d9960a", W["night"]["dt"][-5:], f"en geç emrim, {W['night']['symbol']}"),
         ("#e9efec", times, times_l),
-        ("#338ced", TIPLER[W["type"]], "yatırımcı tipim"),
+        ("#338ced", f"₺{tr(vol / 1000)} bin", "işlem hacmi"),
     ]
-    tiles_html = "".join(f'<div style="background:{c}"><b class="{"long" if len(v) > 9 else ""}">{v}</b><span>{l}</span></div>'
-                         for c, v, l in tiles)
+    tile = lambda c, v, l: f'<div style="background:{c}"><b>{v}</b><span>{l}</span></div>'
+    hero_html = "".join(tile(*t) for t in hero)
+    small_html = "".join(tile(*t) for t in small)
     return f"""<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&display=block" rel="stylesheet">
 <style>
@@ -65,12 +65,17 @@ h1 {{ font: 800 76px/.95 "Bricolage Grotesque", sans-serif; letter-spacing: -0.0
 .prog {{ display: flex; gap: 5px; margin-bottom: 18px; }}
 .prog i {{ flex: 1; height: 4px; border-radius: 2px; background: #e9efec; }}
 .prog i.off {{ background: #27302c; }}
-.grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 12px; height: 470px; }}
-.grid div {{ border-radius: 20px; padding: 18px 18px 16px; color: #0b0e0d; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; }}
-.grid div::after {{ content: ""; position: absolute; width: 150px; height: 150px; right: -56px; top: -64px; border-radius: 50%; border: 18px solid rgb(255 255 255 / .16); }}
-.grid b {{ font: 800 54px/1 "Bricolage Grotesque", sans-serif; letter-spacing: -0.035em; position: relative; z-index: 1; }}
-.grid b.long {{ font-size: 34px; line-height: 1; }}
-.grid span {{ font-size: 17px; font-weight: 600; opacity: .78; }}
+.hero, .small {{ display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }}
+.hero {{ height: 262px; margin-bottom: 12px; }}
+.small {{ height: 196px; }}
+.hero div, .small div {{ border-radius: 20px; color: #0b0e0d; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; }}
+.hero div {{ padding: 20px 22px 18px; }}
+.small div {{ padding: 12px 16px 12px; border-radius: 16px; }}
+.hero div::after {{ content: ""; position: absolute; width: 190px; height: 190px; right: -70px; top: -80px; border-radius: 50%; border: 22px solid rgb(255 255 255 / .16); }}
+.hero b {{ font: 800 104px/.9 "Bricolage Grotesque", sans-serif; letter-spacing: -0.05em; position: relative; z-index: 1; }}
+.hero span {{ font-size: 22px; font-weight: 700; opacity: .8; }}
+.small b {{ font: 800 36px/1 "Bricolage Grotesque", sans-serif; letter-spacing: -0.03em; }}
+.small span {{ font-size: 15px; font-weight: 600; opacity: .75; }}
 .url {{ position: absolute; right: 52px; top: 8px; font-size: 15px; color: #7d8a83; }}
 </style></head><body>
 <div class="shapes" aria-hidden="true">
@@ -85,7 +90,8 @@ h1 {{ font: 800 76px/.95 "Bricolage Grotesque", sans-serif; letter-spacing: -0.0
 </div>
 <div class="panel">
   <div class="prog">{'<i></i>' * 7}{'<i class="off"></i>' * 3}</div>
-  <div class="grid">{tiles_html}</div>
+  <div class="hero">{hero_html}</div>
+  <div class="small">{small_html}</div>
 </div>
 </body></html>"""
 
