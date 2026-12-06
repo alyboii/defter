@@ -55,6 +55,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt && .venv/bin/pip install -e .
 .venv/bin/python scripts/parse_statements.py data/raw/*.pdf   # kendi ekstrelerinle
 .venv/bin/python scripts/export_site_data.py                  # site/data/site.json
+.venv/bin/python scripts/make_og_image.py                     # site/og.png (Twitter önizlemesi)
 .venv/bin/python -m http.server 8000 --directory site         # http://localhost:8000
 ```
 
