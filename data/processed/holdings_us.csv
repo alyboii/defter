@@ -1,0 +1,4 @@
+market,symbol,name,qty,avg_cost,unrealized_pnl,market_value
+US,NASA,Tema Space Innovators ETF,5.0,42.16,-111.75,99.05
+US,NVDA,NVIDIA,2.3,177.4,-88.76,319.26
+US,SPCX,SpaceX,4.103069,121.86,41.65,541.65

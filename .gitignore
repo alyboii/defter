@@ -1,0 +1,24 @@
+# Kişisel veriler: ham ekstreler (ad, TCKN, adres, IBAN) ASLA repoya girmesin
+data/raw/
+*.pdf
+
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
+
+data/cache/
+
+# Mobbin referans görselleri (telif: ilgili uygulamalar) - repoya girmesin
+design/references/*.jpg
+design/references/*.webp
+
+# Üçüncü parti Claude skill'leri (yerelde kalır)
+.claude/skills/
+
+# Yerel araç ayarları
+.claude/
+*.egg-info/
+.idea/workspace.xml
+.idea/shelf/
+.idea/usage.statistics.xml

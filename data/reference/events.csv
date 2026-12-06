@@ -1,0 +1,24 @@
+date,event,category
+2024-04-13,İran'ın İsrail'e ilk doğrudan füze/İHA saldırısı,savaş
+2024-08-05,Küresel piyasa çöküşü (yen carry trade),kriz
+2024-09-18,Fed ilk faiz indirimi (50 bp),merkez_bankası
+2024-10-01,İran'ın İsrail'e balistik füze saldırısı,savaş
+2024-11-05,ABD başkanlık seçimi,siyaset
+2025-01-27,DeepSeek şoku (NVDA tek günde ~%17 düştü),teknoloji
+2025-04-02,ABD 'Liberation Day' gümrük tarifeleri,ticaret_savaşı
+2025-04-09,Tarifelere 90 gün erteleme - sert yükseliş,ticaret_savaşı
+2025-06-13,İsrail'in İran'a saldırısı (12 Gün Savaşı başlıyor),savaş
+2025-06-22,ABD'nin İran nükleer tesislerini vurması,savaş
+2025-06-24,İsrail-İran ateşkesi,savaş
+2025-09-17,Fed faiz indirimlerine yeniden başladı (25 bp),merkez_bankası
+2025-10-01,ABD hükümeti kapandı (43 gün sürdü; tarihin en uzunu),siyaset
+2025-12-19,"Japonya Merkez Bankası faizi %0,75'e çıkardı (30 yılın zirvesi)",merkez_bankası
+2026-01-30,Altın tek günde ~%9 çöktü (Fed başkanlığına Warsh adaylığı),kriz
+2026-02-20,ABD Yüksek Mahkemesi Trump'ın gümrük tarifelerini iptal etti,ticaret_savaşı
+2026-02-28,ABD ve İsrail İran'a saldırdı; Hürmüz Boğazı kapandı (2026 İran Savaşı),savaş
+2026-04-08,ABD-İran iki haftalık ateşkesi; Brent tek günde %13'ten fazla düştü,savaş
+2026-06-16,Japonya Merkez Bankası faizi %1'e çıkardı,merkez_bankası
+2026-07-08,ABD-İran ateşkesi çöktü; yeni saldırılar,savaş
+2026-09-16,Fed 2023'ten beri ilk kez faiz artırdı (Warsh dönemi),merkez_bankası
+2026-11-03,ABD ara seçimleri: Demokratlar Kongre'nin iki kanadını aldı,siyaset
+2026-11-20,Yapay zekâ satışı: S&P 500 düzeltmeye girdi (Nvidia'da Huang ayrılığı),teknoloji

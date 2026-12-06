@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>defter. — üç yıllık yatırım günlüğüm</title>
+<meta name="description" content="Kendi aracı kurum ekstrelerimden kurduğum portföy analizi: pandas, SQL ve etkileşimli bir pano. Yıllık özet, dünya olayları ve içgörüler.">
+<meta name="theme-color" content="#0b0e0d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="defter. — üç yıllık yatırım günlüğüm">
+<meta property="og:description" content="Kendi ekstrelerimden pandas ve SQL ile çıkardığım portföy analizi ve 2026 yıl özeti.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='6' fill='%23338ced'/%3E%3Cpath d='M6 15.5 9.5 11l3 2.5L16.5 7' fill='none' stroke='%230b0e0d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<script type="module" src="assets/js/main.js"></script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#genel">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="6" fill="#338ced"/><path d="M6 15.5 9.5 11l3 2.5L16.5 7" fill="none" stroke="#0b0e0d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      defter.
+    </a>
+    <nav class="tabs" aria-label="Bölümler">
+      <a href="#genel" aria-current="true">Genel bakış</a>
+      <a href="#icgoru">İçgörüler</a>
+      <a href="#wrapped">Wrapped 2026</a>
+      <a href="#olaylar">Olaylar</a>
+      <a href="#yontem">Yöntem</a>
+    </nav>
+    <div class="spacer"></div>
+    <a class="btn" href="https://github.com/alyboii/defter" target="_blank" rel="noopener" aria-label="GitHub'da kaynak kod">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>
+      Kaynak kod
+    </a>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- GENEL BAKIŞ -->
+  <section id="genel" class="overview">
+    <div class="grid">
+      <div class="card hero-card">
+        <div class="hero-head">
+          <div>
+            <h1 style="margin:0;font-size:15px;font-weight:600">Toplam portföy değeri</h1>
+            <div class="big num" id="bigValue">—</div>
+            <div class="deltas" id="deltas"></div>
+          </div>
+          <div class="controls">
+            <div class="seg" role="group" aria-label="Para birimi">
+              <button aria-pressed="true" data-ccy="TRY">TL</button>
+              <button aria-pressed="false" data-ccy="USD">USD</button>
+            </div>
+            <div class="seg" role="group" aria-label="Zaman aralığı" id="ranges">
+              <button data-range="90">3A</button>
+              <button data-range="182">6A</button>
+              <button data-range="365">1Y</button>
+              <button data-range="all" aria-pressed="true">Tümü</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart" id="chart">
+          <svg id="svg" role="img" aria-label="Günlük portföy değeri ve net yatırılan para"></svg>
+          <div class="pins" id="pins" aria-label="Piyasa olayları"></div>
+          <div class="tip" id="tip"></div>
+        </div>
+        <div class="legend">
+          <span><i></i>Portföy değeri</span>
+          <span><i class="dash"></i>Cebimden çıkan net para</span>
+          <span><svg width="10" height="10" viewBox="0 0 10 10" style="vertical-align:-1px;margin-right:6px" aria-hidden="true"><rect x="2" y="2" width="6" height="6" transform="rotate(45 5 5)" fill="none" stroke="#a3afa8" stroke-width="1.6"/></svg>Dünya olayı</span>
+        </div>
+      </div>
+
+      <div class="side">
+        <div class="card">
+          <h2>Dağılım</h2>
+          <div class="sub" id="allocSub"></div>
+          <div class="alloc-bar" id="allocBar"></div>
+          <div id="allocRows"></div>
+        </div>
+        <div class="card">
+          <h2>Açık pozisyonlar</h2>
+          <div class="sub">ABD hesabı, ekstre kapanış fiyatıyla</div>
+          <div class="holdings" id="holdings"></div>
+        </div>
+      </div>
+
+      <div class="card bench-card">
+        <h2>Piyasaya karşı</h2>
+        <div class="sub" id="benchSub"></div>
+        <div class="bars" id="bars"></div>
+        <div class="note">Portföy getirisi zaman ağırlıklıdır: para giriş ve çıkışları ayıklanır. Endeksler TL'ye çevrildi.</div>
+      </div>
+
+      <div class="card trades-card">
+        <h2>Kapanan işlemler</h2>
+        <div class="sub">FIFO ile, komisyonlar dahil. En iyi ve en kötü beşi.</div>
+        <div class="t-list" id="trades"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- İÇGÖRÜLER -->
+  <section id="icgoru">
+    <div class="section-head">
+      <h2>Rakamların söyledikleri</h2>
+      <p>Ekstrelerden çıkan altı soru. Her biri bir pandas ya da SQL sorgusunun sonucu.</p>
+    </div>
+    <div class="ins">
+      <div class="card ins-what">
+        <h3>Aynı parayı endekse koysaydım?</h3>
+        <div class="sub">Yatırdığım her lirayı, yatırdığım gün bu varlıklara koysaydım bugün ne olurdu?</div>
+        <div class="lede" id="whatLede"></div>
+        <div class="wf" id="whatBars"></div>
+        <div class="foot">Para giriş ve çıkışları aynı tarihlerde, aynı tutarlarla. Endeksler TL'ye çevrildi.</div>
+      </div>
+
+      <div class="card ins-wins">
+        <h3>Kazananı tutuyorum, kaybedeni kesiyorum</h3>
+        <div class="sub" id="winsSub"></div>
+        <div class="big-stat num" id="winRate"></div>
+        <div class="dur" id="winDur"></div>
+        <div class="foot">Çoğu yatırımcı tersini yapar: kazananı erken satar, kaybedeni bekletir. Buna davranışsal finansta "disposition effect" deniyor.</div>
+      </div>
+
+      <div class="card ins-heat">
+        <h3>Ay ay getiri</h3>
+        <div class="sub">Zaman ağırlıklı, para giriş çıkışından arındırılmış. Kesikli kutu: portföy boştu.</div>
+        <div class="heat" id="heat"></div>
+        <div class="heat-legend" id="heatLegend"></div>
+      </div>
+
+      <div class="card ins-usd">
+        <h3>Dolarla ölçünce</h3>
+        <div class="sub">Aynı kâr, iki farklı cetvel</div>
+        <div class="vs" id="usdVs"></div>
+        <p class="body" id="usdText"></p>
+      </div>
+
+      <div class="card ins-dd">
+        <h3>En sert düşüş</h3>
+        <div class="sub" id="ddSub"></div>
+        <div class="uw" id="uw"></div>
+        <div class="days" id="days"></div>
+      </div>
+
+      <div class="card ins-fee">
+        <h3>Küçük emir pahalı emir</h3>
+        <div class="sub">ABD hesabında ödenen komisyonun işlem tutarına oranı</div>
+        <div class="lede" id="feeLede"></div>
+        <div class="dur" id="feeDur"></div>
+        <div class="foot" id="feeFoot"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- WRAPPED -->
+  <section id="wrapped">
+    <div class="section-head">
+      <h2>Yılın özeti, hikâye olarak</h2>
+      <p>Uygulamaların yıl sonu özetleri gibi, ama kendi ekstrelerimden. Karta dokun ya da soldan bir bölüm seç.</p>
+    </div>
+    <div class="wrapped">
+      <div class="w-copy">
+        <h3 id="wTitle">2026'da defterimde neler oldu?</h3>
+        <p>Her kart tek bir rakam ve onun hikâyesi. Sonuncusu paylaşmak için hazır bir özet.</p>
+        <ol class="w-steps" id="wSteps"></ol>
+      </div>
+      <div class="phone" id="phone" tabindex="0" aria-roledescription="hikâye" aria-live="polite" aria-label="Wrapped hikâyesi. Sol ve sağ ok tuşlarıyla gez, boşlukla duraklat.">
+        <div class="progress" id="progress"></div>
+        <span class="paused">Durdu</span>
+        <div id="stories"></div>
+        <button class="tap prev" aria-label="Önceki kart"></button>
+        <button class="tap next" aria-label="Sonraki kart"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- OLAYLAR -->
+  <section id="olaylar">
+    <div class="section-head">
+      <h2>Dünya sarsılırken portföyüm</h2>
+      <p>Her olay için 5 gün öncesinden 10 gün sonrasına değişim. Sağdaki sütun o günlerde ne yaptığımı gösteriyor.</p>
+    </div>
+    <div class="events">
+      <div class="card" style="padding:14px 8px 6px;overflow-x:auto">
+        <table>
+          <thead><tr><th>Tarih</th><th>Olay</th><th class="n">Ben</th><th class="n">S&amp;P 500</th><th class="n hide-sm">Nasdaq 100</th><th class="hide-sm">Ne yaptım</th></tr></thead>
+          <tbody id="evRows"></tbody>
+        </table>
+      </div>
+      <aside class="callout">
+        <h3>Yapay zekâ satışında alıcı tarafındaydım</h3>
+        <p id="warText"></p>
+        <div class="kpis" id="warKpis"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- YÖNTEM -->
+  <section id="yontem">
+    <div class="section-head">
+      <h2>Rakamlar nereden geliyor?</h2>
+      <p>İki Midas hesap ekstresi (BIST ve ABD) PDF'ten ayrıştırıldı, günlük fiyatlarla yeniden kuruldu.</p>
+    </div>
+    <div class="method">
+      <div class="card">
+        <h3>Ekstreyle kuruşu kuruşuna</h3>
+        <b class="big2 num">₺178.251,10</b>
+        <p>Yeniden hesapladığım değer. Ekstrede yazan ₺178.251,12. Fark yuvarlamadan.</p>
+      </div>
+      <div class="card">
+        <h3>Veri hattı</h3>
+        <b class="big2">PDF → SQL → site</b>
+        <p>pdfplumber ile ayrıştırma, pandas ve SQLite ile analiz, Yahoo Finance fiyatları, DataSpell notebook'ları.</p>
+      </div>
+      <div class="card">
+        <h3>Kişisel veri yok</h3>
+        <b class="big2">0 IBAN</b>
+        <p>Ad, TCKN, adres ve hesap numaraları ayrıştırma sırasında atıldı. Ham PDF'ler repoda değil.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Kişisel bir veri projesi. Yatırım tavsiyesi değildir. Midas ile resmi bir bağı yoktur.</span>
+    <span id="asOf"></span>
+  </footer>
+</main>
+
+<div class="load-error" role="alert">Veriler yüklenemedi. Sayfayı yenilemeyi dene.</div>
+<noscript><div class="load-error" style="display:block">Bu pano JavaScript ile çalışıyor.</div></noscript>
+</body>
+</html>

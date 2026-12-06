@@ -1,0 +1,7 @@
+market,datetime,symbol,qty,description,status
+BIST,2024-02-27 12:51:23,KCHOL,5,Kurum Dışı - Virman Çıkış,filled
+BIST,2024-02-27 12:51:23,SASA,6,Kurum Dışı - Virman Çıkış,filled
+BIST,2024-02-27 12:51:23,SISE,12,Kurum Dışı - Virman Çıkış,filled
+BIST,2024-02-27 12:51:23,SOKM,6,Kurum Dışı - Virman Çıkış,filled
+BIST,2024-02-27 12:51:23,THYAO,5,Kurum Dışı - Virman Çıkış,filled
+BIST,2024-02-27 12:51:23,FROTO,1,Kurum Dışı - Virman Çıkış,filled
