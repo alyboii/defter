@@ -42,6 +42,34 @@ export function init(S) {
     h += `<span></span>` + [10, 12, 14, 16, 18, 20, 22].map(x => `<span class="hl">${x}</span>`).join("");
     return `<div class="hmap">${h}</div>`;
   };
+  const kb = (v) => v >= 1e6 ? `₺${fmt(v / 1e6, 1)} mn` : v >= 1e4 ? `₺${fmt(v / 1e3)} bin` : money(v);
+  const VS = W.vs;
+  const vizVs = () => {
+    const [a, b] = VS;
+    const rows = [["İşlem", a.trades, b.trades], ["Hacim", kb(a.volume), kb(b.volume)], ["Getiri", sgn(a.ret), sgn(b.ret)],
+      ["Yıl sonu", kb(a.end), kb(b.end)], ["Favori hisse", a.top, b.top], ["Favori saat", `${a.hour}:00`, `${b.hour}:00`]];
+    return `<div class="yvs"><span></span><span class="h">${a.year}</span><span class="h">${b.year}</span>${rows.map(([l, x, y], k) =>
+      `<span class="l" style="--k:${k}">${l}</span><span class="o num" style="--k:${k}">${x}</span><b class="num" style="--k:${k}">${y}</b>`).join("")}</div>`;
+  };
+  const TYPES = {
+    sabir: { name: "Sabırlı Bahçıvan", label: "Sabır", val: (v) => `${v} gün`,
+      body: (t) => `Kazanan hisselerini tipik olarak <b>${t.v} gün</b> tuttun. Ekiyorsun, suluyorsun, bekliyorsun.` },
+    kesir: { name: "Kesirli Koleksiyoncu", label: "Kesirli hisse", val: (v) => `%${fmt(v)}`,
+      body: (t) => `Kesirli hisse oranın <b>%${fmt(t.v)}</b>. Bütün pastayı değil, en iyi dilimleri alıyorsun.` },
+    dolar: { name: "Dolar Avcısı", label: "Dolar alımı", val: (v) => `${v} kez`,
+      body: (t) => `Bu yıl <b>${t.v} kez</b> dolar aldın. Kuru kollamak senin işin.` },
+    gece: { name: "Gece Kuşu", label: "Gece mesaisi", val: (v) => `%${fmt(v)}`,
+      body: (t) => `İşlemlerinin <b>%${fmt(t.v)}</b> kadarı gece 22'den sonra. Piyasa New York'ta, sen yataktasın.` },
+  };
+  const vizTraits = () => `<div class="traits">${Object.entries(W.traits).map(([k, t], i) => `
+      <div class="${k === W.type ? "top" : ""}"><span>${TYPES[k].label}</span><b class="num">${TYPES[k].val(t.v)}</b>
+        <em><i style="--w:${Math.max(.06, t.s)};--k:${i}"></i></em></div>`).join("")}</div>`;
+  const [nDate, nTime] = W.night.dt.split(" ");
+  const nH = +nTime.slice(0, 2), [, nM, nD] = nDate.split("-").map(Number);
+  const nightWhen = nH < 6 ? `${nD} ${monthsLong[nM - 1]} gecesi, herkes uyurken` : `${nD} ${monthsLong[nM - 1]} akşamı`;
+  const stars = Array.from({ length: 14 }, (_, k) => `<circle cx="${(k * 53) % 300 + 10}" cy="${(k * 37) % 130 + 8}" r="${k % 3 ? 1.6 : 2.6}" style="--k:${k}"/>`).join("");
+  const vizNight = () => `<svg class="sky" viewBox="0 0 320 150" aria-hidden="true"><g fill="#e9efec">${stars}</g>
+      <circle cx="250" cy="62" r="40" fill="var(--w-yellow)"/><circle cx="270" cy="48" r="36" fill="var(--w-ink)"/></svg>`;
   const art = {
     rocket: `<div class="art"><svg class="rocket" viewBox="0 0 168 168" fill="none" stroke="${ink}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M84 18c24 17 32 45 26 82H58c-6-37 2-65 26-82z" fill="rgb(255 255 255 / .22)"/><circle cx="84" cy="62" r="11" fill="${ink}"/><path d="M58 100l-17 19 19 2M110 100l17 19-19 2"/><path d="M72 132c4 11 8 18 12 22 4-4 8-11 12-22" fill="#ffd23f"/></svg></div>`,
     coin: `<div class="art"><svg viewBox="0 0 168 168" fill="none" stroke="${ink}" stroke-width="5" stroke-linecap="round"><path d="M38 100v24c0 9 21 16 46 16s46-7 46-16v-24M38 76v24c0 9 21 16 46 16s46-7 46-16V76" /><path d="M38 52v24c0 9 21 16 46 16s46-7 46-16V52"/><ellipse cx="84" cy="52" rx="46" ry="16" fill="rgb(255 255 255 / .25)"/><path d="M84 44v16M78 48h9a4 4 0 0 1 0 8h-9"/></svg></div>`,
@@ -62,8 +90,14 @@ export function init(S) {
       body: `Bugün kur <b>${fmt(W.rate_now, 2)}</b>. Dolar alma zamanlaması Ali'ye <b>%${fmt(kurKazanc, 1)}</b> kazandırdı.`, viz: art.coin },
     { c: "var(--w-orange)", title: "Favori saatin", top: `En sevdiğin an, ${W.fav_day}`, huge: `${String(W.fav_hour).padStart(2, "0")}:00`, size: 100,
       body: `İstanbul kapanışa hazırlanırken New York'un açılışını bekliyorsun.`, viz: vizHeat() },
+    { c: "var(--w-ink)", dark: true, title: "Gece kuşu", top: "Gece kuşu", huge: nTime, size: 110,
+      body: `${nightWhen} <b>${W.night.symbol}</b> ${W.night.side === "buy" ? "aldın" : "sattın"}. Bu yıl işlemlerinin <b>%${fmt(W.night.share)}</b> kadarı gece 22'den sonra.`, viz: vizNight(), cls: "night" },
     { c: "var(--w-aqua)", title: "En iyi işlemin", top: "En iyi işlemin", to: W.best_trade.pct, pre: "+%", huge: `+%${fmt(W.best_trade.pct)}`, size: 96,
       body: `<b>${W.best_trade.symbol}</b> fonunu ${W.best_trade.days} gün tuttun. Sabır bu yıl da kazandırdı.`, viz: art.trophy },
+    ...(VS ? [{ c: "var(--w-yellow)", title: "Geçen yılın sen'i", top: "Ortalama emrin", huge: `×${fmt(VS[1].avg / VS[0].avg, 1)}`, size: 104,
+      body: `${money(VS[0].avg)} → <b>${money(VS[1].avg)}</b>. ${VS[1].avg >= VS[0].avg ? "Daha az tereddüt, daha büyük adımlar." : "Daha küçük ama daha sık adımlar."}`, viz: vizVs() }] : []),
+    { c: "var(--w-blue)", title: "Yatırımcı tipin", top: "Yatırımcı tipin", huge: TYPES[W.type].name, size: 62, cls: "type",
+      body: TYPES[W.type].body(W.traits[W.type]), viz: vizTraits() },
   ];
 
   const sp = W.spark, spMin = Math.min(...sp), spMax = Math.max(...sp);
@@ -80,10 +114,10 @@ export function init(S) {
         <i style="--k:3;--t:rotate(-12deg);left:40px;top:186px;width:150px;height:56px;border-radius:28px;background:var(--w-yellow)"></i>
       </div>
       <div class="huge num" data-in style="--i:2">${W.year}</div>
-      <p data-in style="--i:3">Defterimin yılı, yedi rakamda.</p>
+      <p data-in style="--i:3">Defterimin yılı, ${["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz", "on", "on bir", "on iki"][stories.length - 1]} kartta.</p>
       <div class="hint" data-in style="--i:4">${mark} Dokun ya da bekle</div>
     </div>`;
-    return `<div class="story" style="background:${s.c}">
+    return `<div class="story ${s.cls || ""} ${s.dark ? "dark" : ""}" style="background:${s.c}">
       <div class="deco" aria-hidden="true"><i class="a"></i><i class="b"></i></div>
       <div class="kick" data-in style="--i:0">${s.top}</div>
       <div class="huge num" data-in style="--i:1;${s.size ? `--fs:${s.size}px` : ""}" ${s.to != null ? `data-to="${s.to}" data-dec="${s.dec || 0}" data-pre="${s.pre || ""}"` : ""}>${s.huge}</div>
@@ -137,7 +171,7 @@ export function init(S) {
     storyEls.forEach((el, k) => el.classList.toggle("active", k === cur));
     [...progEl.children].forEach((p, k) => p.firstChild.style.width = k < cur ? "100%" : "0");
     stepsEl.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", k === cur));
-    const isDark = storyEls[cur].classList.contains("intro") || storyEls[cur].classList.contains("share");
+    const isDark = ["intro", "share", "dark"].some((c) => storyEls[cur].classList.contains(c));
     phone.classList.toggle("dark", isDark);
     progEl.style.opacity = cur === all.length - 1 ? 0 : 1;
     const h = storyEls[cur].querySelector("[data-to]"); if (h) countUp(h);

@@ -35,9 +35,11 @@
     </a>
     <nav class="tabs" aria-label="Bölümler">
       <a href="#genel" aria-current="true">Genel bakış</a>
+      <a href="#zaman">Zaman çizgisi</a>
       <a href="#icgoru">İçgörüler</a>
       <a href="#wrapped">Wrapped 2026</a>
       <a href="#olaylar">Olaylar</a>
+      <a href="#notlar">Notlar</a>
       <a href="#yontem">Yöntem</a>
     </nav>
     <div class="spacer"></div>
@@ -112,6 +114,20 @@
         <div class="sub">FIFO ile, komisyonlar dahil. En iyi ve en kötü beşi.</div>
         <div class="t-list" id="trades"></div>
       </div>
+    </div>
+  </section>
+
+  <!-- ZAMAN ÇİZGİSİ -->
+  <section id="zaman">
+    <div class="section-head">
+      <h2 id="tlTitle">Yıl, tek bir çizgide</h2>
+      <p>İlk alımlar, en iyi ve en kötü günler, büyük kararlar. Gri işaretler o yılın dünya olayları.</p>
+    </div>
+    <div class="card tl-card">
+      <div class="tl-scroll" tabindex="0" aria-label="Zaman çizgisi, yatay kaydırılabilir">
+        <div class="tl-inner" id="tlInner"></div>
+      </div>
+      <div class="tl-legend"><span><i class="k-major"></i>önemli an</span><span><i class="k-first"></i>ilk alım</span><span><i class="k-ev"></i>dünya olayı</span><span class="tl-hint">Kaydır →</span></div>
     </div>
   </section>
 
@@ -212,6 +228,31 @@
     </div>
   </section>
 
+  <!-- KENAR NOTLARI -->
+  <section id="notlar">
+    <div class="section-head">
+      <h2>Defterin kenar notları</h2>
+      <p>Grafiklere sığmayan şeyler: verdiğim büyük karar, pişman olduğum satışlar ve ekstrelerden çıkan küçük gerçekler.</p>
+    </div>
+    <div class="notes">
+      <div class="card note-sale">
+        <h3 id="saleTitle"></h3>
+        <div class="sub" id="saleSub"></div>
+        <div class="lede" id="saleLede"></div>
+        <div class="wf" id="saleBars"></div>
+        <div class="sale-items" id="saleItems"></div>
+        <div class="foot">Satıştan gelen para dolar olarak hesapta kaldı. Karşılaştırma son kapanış fiyatlarıyla.</div>
+      </div>
+      <div class="card note-regret">
+        <h3>Sattım, sonra uçtu</h3>
+        <div class="sub">Her karar iyi değildi. Sattıktan sonra en çok yükselenler:</div>
+        <div class="regret" id="regret"></div>
+        <div class="foot">Satış fiyatı ile son kapanış fiyatı arasındaki fark.</div>
+      </div>
+      <div class="facts" id="facts"></div>
+    </div>
+  </section>
+
   <!-- YÖNTEM -->
   <section id="yontem">
     <div class="section-head">
@@ -228,11 +269,6 @@
         <h3>Veri hattı</h3>
         <b class="big2">PDF → SQL → site</b>
         <p>pdfplumber ile ayrıştırma, pandas ve SQLite ile analiz, Yahoo Finance fiyatları, DataSpell notebook'ları.</p>
-      </div>
-      <div class="card">
-        <h3>Kişisel veri yok</h3>
-        <b class="big2">0 IBAN</b>
-        <p>Ad, TCKN, adres ve hesap numaraları ayrıştırma sırasında atıldı. Ham PDF'ler repoda değil.</p>
       </div>
     </div>
   </section>

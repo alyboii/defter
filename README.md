@@ -71,7 +71,7 @@ Notebook'lar DataSpell için hazır: yorumlayıcı `.venv`, kernel `Python (Mida
 ## Site
 
 Derleme adımı olmayan statik bir site: `site/index.html`, `site/assets/style.css` ve
-`site/assets/js/` altında bölüm başına bir ES modülü (`overview`, `insights`, `wrapped`, `events`).
+`site/assets/js/` altında bölüm başına bir ES modülü (`overview`, `timeline`, `insights`, `wrapped`, `events`, `notes`).
 Tüm rakamlar tek bir JSON'dan (`site/data/site.json`) okunur. GitHub Pages'e
 `.github/workflows/pages.yml` ile yayınlanır.
 

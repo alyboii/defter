@@ -93,6 +93,61 @@ def build_insights(daily, fx, fills, fifo):
     )
 
 
+def last_price(symbol):
+    try:
+        h = prices.history(symbol).dropna()
+    except Exception:
+        return None
+    return None if h.empty else float(h.iloc[-1])
+
+
+def build_notes(daily, fx, fills, orders, cash, divs):
+    """'Kenar notları': sattıklarım sonra ne oldu, ve defterden küçük gerçekler."""
+    sells = fills[fills.side == "sell"].copy()
+    sells["now"] = [last_price(s) for s in sells.symbol]
+    sells = sells.dropna(subset=["now"])
+    sells["after"] = sells.now / sells.avg_price - 1
+
+    # 1) ABD tarafında en büyük satış günü: satmasaydım bugün ne olurdu? (satış parası dolar nakitte kaldı)
+    us = sells[sells.market == "US"]
+    day = us.groupby(us.datetime.dt.date).gross_amount.sum().idxmax()
+    big = us[us.datetime.dt.date == day]
+    sold, now = big.gross_amount.sum(), (big.filled_qty * big.now).sum()
+    n_day = int((fills.datetime.dt.date == day).sum())
+    big_sale = dict(date=str(day), n=n_day, sold_usd=r(sold, 0), now_usd=r(now, 0), pct=r((now / sold - 1) * 100, 1),
+                    saved_try=r((sold - now) * fx.iloc[-1], 0),
+                    items=[dict(symbol=x.symbol, usd=r(x.gross_amount, 0), pct=r(x.after * 100, 1))
+                           for x in big.sort_values("gross_amount", ascending=False).itertuples()])
+
+    # 2) Sattıktan sonra uçanlar
+    up = sells.sort_values("after", ascending=False)
+    up = up[up.after > 0.15].drop_duplicates("symbol").head(4)
+    regret = [dict(symbol=x.symbol, market=x.market, date=x.datetime.strftime("%Y-%m-%d"), sold=r(x.avg_price),
+                   now=r(x.now), pct=r(x.after * 100, 0), ccy=x.currency, qty=r(x.filled_qty, 2)) for x in up.itertuples()]
+
+    # 3) Küçük gerçekler
+    dates = pd.Series(sorted(fills.datetime.dt.normalize().unique()))
+    gaps = dates.diff().dt.days
+    gi = int(gaps.idxmax())
+    mins = fills.datetime.dt.hour * 60 + fills.datetime.dt.minute
+    night = fills.loc[mins.idxmin()]
+    tiny = fills[fills.currency == "USD"].sort_values("gross_amount").iloc[0]
+    fxb = cash[cash.type == "döviz alış"].sort_values("exec_dt")
+    last = daily.iloc[-1]
+    facts = dict(
+        pause=dict(days=int(gaps.max()), start=dates[gi - 1].strftime("%Y-%m-%d"), end=dates[gi].strftime("%Y-%m-%d")),
+        night=dict(dt=night.datetime.strftime("%Y-%m-%d %H:%M"), symbol=night.symbol, side=night.side),
+        tiny=dict(symbol=tiny.symbol, usd=r(tiny.gross_amount), fee=r(tiny.fee), pct=r(tiny.fee / tiny.gross_amount * 100, 0)),
+        unfilled=dict(n=int((orders.status != "filled").sum()), of=int(len(orders))),
+        fractional=dict(n=int((fills.filled_qty % 1 != 0).sum()), of=int(len(fills))),
+        divs=dict(n=int(len(divs)), **{k: r(v) for k, v in divs.groupby("currency").net.sum().items()}),
+        lira=dict(first=r(fxb.usdtry_rate.iloc[0]), first_date=fxb.exec_dt.iloc[0].strftime("%Y-%m-%d"),
+                  now=r(fx.iloc[-1]), pct=r((1 - fxb.usdtry_rate.iloc[0] / fx.iloc[-1]) * 100, 0)),
+        cash=dict(pct=r(last.cash_usd / last.total_usd * 100, 0), usd=r(last.cash_usd, 0)),
+    )
+    return dict(big_sale=big_sale, regret=regret, facts=facts)
+
+
 def main():
     daily = portfolio.daily_value()
     fx = portfolio.usdtry()
@@ -159,6 +214,7 @@ def main():
 
     # --- içgörüler
     insights = build_insights(daily, fx, fills, fifo)
+    notes = build_notes(daily, fx, fills, orders, cash, divs)
     act = daily[daily.total_try > 50]
     yr = act.loc[str(y)]
     mret = (1 + yr.daily_return.fillna(0)).resample("ME").prod() - 1
@@ -175,6 +231,56 @@ def main():
         heat=[[int(hm.get((dw, h), 0)) for h in range(10, 24)] for dw in range(5)],
         spark=[r(v, 0) for v in yr.total_try.resample("W").last()],
     )
+
+    # --- wrapped: yılın zaman çizgisi, gece kuşu, yatırımcı tipi
+    def at(ts):
+        return r(yr.total_try.asof(pd.Timestamp(ts).normalize()), 0)
+
+    tl = [dict(date=yr.index[0].strftime("%Y-%m-%d"), kind="start", value=r(yr.total_try.iloc[0], 0))]
+    mile = next((m for m in (100_000, 1_000_000) if yr.total_try.iloc[0] < m <= yr.total_try.max()), None)
+    if mile:
+        tl.append(dict(date=yr[yr.total_try >= mile].index[0].strftime("%Y-%m-%d"), kind="mile", value=mile))
+    before = set(fills[fills.datetime.dt.year < y].symbol)
+    for sym, ts in f[f.side == "buy"].groupby("symbol").datetime.min().items():
+        if sym not in before:
+            tl.append(dict(date=ts.strftime("%Y-%m-%d"), kind="first", symbol=sym, time=ts.strftime("%H:%M")))
+    tl.append(dict(date=yd.idxmax().strftime("%Y-%m-%d"), kind="best", pct=r(yd.max() * 100, 1)))
+    tl.append(dict(date=yd.idxmin().strftime("%Y-%m-%d"), kind="worst", pct=r(yd.min() * 100, 1)))
+    if notes["big_sale"]["date"].startswith(str(y)):
+        tl.append(dict(date=notes["big_sale"]["date"], kind="sale", n=notes["big_sale"]["n"]))
+    dep = c[(c.type == "para yatırma") & (c.market == "BIST")]
+    if len(dep):
+        bd = dep.loc[dep.amount.idxmax()]
+        tl.append(dict(date=bd.exec_dt.strftime("%Y-%m-%d"), kind="deposit", value=r(bd.amount, 0)))
+    tl.append(dict(date=yr.total_try.idxmax().strftime("%Y-%m-%d"), kind="peak", value=r(yr.total_try.max(), 0)))
+    for e in tl:
+        e["at"] = at(e["date"])
+    tl.sort(key=lambda e: e["date"])
+
+    # --- wrapped: geçen yılın sen'i
+    def year_stats(yy):
+        fy = fills[fills.datetime.dt.year == yy]
+        vol = np.where(fy.currency == "USD", fy.gross_amount * fx.reindex(fy.datetime.dt.normalize()).ffill().values, fy.gross_amount)
+        dy = daily.loc[str(yy)]
+        ry = dy[dy.total_try > 50].daily_return.dropna()
+        return dict(year=yy, trades=int(len(fy)), avg=r(vol.mean(), 0), volume=r(vol.sum(), 0),
+                    ret=r(((1 + ry).prod() - 1) * 100, 1), end=r(dy.total_try.iloc[-1], 0),
+                    top=fy.symbol.value_counts().index[0], hour=int(fy.datetime.dt.hour.mode()[0]))
+    vs = [year_stats(y - 1), year_stats(y)] if (fills.datetime.dt.year == y - 1).any() else None
+
+    mins = f.datetime.dt.hour * 60 + f.datetime.dt.minute
+    late = f.loc[((mins + 18 * 60) % 1440).idxmax()]  # 06:00'dan en uzak, yani en geç saat
+    hr = f.datetime.dt.hour
+    night = dict(dt=late.datetime.strftime("%Y-%m-%d %H:%M"), symbol=late.symbol, side=late.side,
+                 share=r(((hr >= 22) | (hr < 6)).mean() * 100, 0))
+    traits = dict(
+        sabir=dict(v=insights["wins"]["hold_win"], s=min(1, insights["wins"]["hold_win"] / 365)),
+        kesir=dict(v=r((f.filled_qty % 1 != 0).mean() * 100, 0), s=float((f.filled_qty % 1 != 0).mean())),
+        dolar=dict(v=int(len(fxb)), s=min(1, len(fxb) / 24)),
+        gece=dict(v=night["share"], s=min(1, night["share"] / 30)),
+    )
+    wrapped.update(vs=vs, night=night, traits=traits,
+                   type=max(traits, key=lambda k: traits[k]["s"]))
 
     # --- son durum
     holdings = [dict(symbol=h.symbol, name=h.name, qty=r(h.qty, 4), cost=r(h.avg_cost), pnl=r(h.unrealized_pnl),
@@ -197,13 +303,14 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(dict(summary=summary, series=series, bench_start=BENCH_START, bench=bench_ret,
                                    events=ev, wrapped=wrapped, holdings=holdings, realized=realized,
-                                   insights=insights),
+                                   insights=insights, notes=notes,
+                                   timeline=dict(year=y, items=tl)),
                               ensure_ascii=False, separators=(",", ":")))
     print(f"-> {OUT} ({OUT.stat().st_size / 1024:.0f} KB)")
     short = {k: v for k, v in insights.items() if k not in ("monthly", "drawdown")}
     short["drawdown"] = {k: v for k, v in insights["drawdown"].items() if k != "series"}
     print(json.dumps(dict(summary=summary, wrapped={k: v for k, v in wrapped.items() if k not in ("heat", "spark")},
-                          insights=short), ensure_ascii=False, indent=1))
+                          insights=short, notes=notes), ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":
