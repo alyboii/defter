@@ -13,6 +13,9 @@ html { background: var(--ink-0); overflow-x: clip; }
 body { margin: 0; color: var(--text); font: 400 16px/1.5 var(--f-ui); font-feature-settings: "tnum" 1; -webkit-font-smoothing: antialiased; overflow-x: clip; }
 a { color: inherit; }
 .num { font-variant-numeric: tabular-nums; }
+.globe { position: fixed; inset: 0; width: 100vw; height: 100svh; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 1.6s var(--ease); }
+.globe.ready { opacity: 1; }
+main { position: relative; z-index: 1; }
 .skip { position: absolute; left: -999px; } .skip:focus { left: 16px; top: 16px; z-index: 99; background: var(--text); color: var(--ink-0); padding: 8px 12px; border-radius: 8px; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
 
@@ -75,12 +78,12 @@ a { color: inherit; }
 .news-item.past { opacity: 0; transform: translateY(-30px); }
 .news-tag { display: inline-flex; gap: 8px; align-items: center; font: 700 12.5px var(--f-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--c); margin-bottom: 14px; }
 .news-tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 4px color-mix(in oklab, var(--c) 25%, transparent); }
-.news-h { font: 800 clamp(34px, 5.6vw, 92px)/.95 var(--f-d); letter-spacing: -0.04em; color: color-mix(in oklab, var(--text) 26%, var(--ink-0)); text-wrap: balance; max-width: 15ch; }
+.news-h { font: 800 clamp(34px, 5.6vw, 92px)/.95 var(--f-d); letter-spacing: -0.04em; color: color-mix(in oklab, var(--text) 78%, transparent); text-wrap: balance; max-width: 15ch; text-shadow: 0 2px 30px var(--ink-0), 0 0 8px var(--ink-0); }
 .news-r { margin-top: 18px; font: 600 15px var(--f-ui); color: var(--text-2); display: flex; gap: 18px; flex-wrap: wrap; opacity: 0; transition: opacity .5s .25s; }
 .news-item.on .news-r { opacity: 1; }
 .news-r b.p { color: var(--good); } .news-r b.n { color: var(--bad); }
 
-.hud { position: absolute; right: 5vw; top: 12vh; z-index: 3; text-align: right; display: grid; gap: 4px; justify-items: end; }
+.hud { position: absolute; right: 5vw; top: 12vh; z-index: 3; text-shadow: 0 2px 24px var(--ink-0), 0 0 6px var(--ink-0); text-align: right; display: grid; gap: 4px; justify-items: end; }
 .hud-date { font: 700 15px var(--f-ui); color: var(--text-2); letter-spacing: .02em; }
 .hud-val { font: 800 clamp(40px, 5.4vw, 76px)/1 var(--f-d); letter-spacing: -0.04em; }
 .hud-val.empty { color: var(--text-3); font-size: clamp(28px, 3.4vw, 46px); }
@@ -109,7 +112,7 @@ a { color: inherit; }
 
 /* ---------- 3. zirve */
 .peak { --span: 420vh; }
-.peak .stage { display: grid; align-content: center; padding: 0 6vw; gap: 22px; background: radial-gradient(60% 70% at 80% 50%, color-mix(in oklab, var(--orange) 14%, var(--ink-0)), var(--ink-0) 70%); }
+.peak .stage { display: grid; align-content: center; padding: 0 6vw; gap: 22px; background: radial-gradient(60% 70% at 15% 50%, color-mix(in oklab, var(--ink-0) 85%, transparent), transparent 75%); }
 .cue-in { opacity: 0; transform: translateY(24px); transition: opacity .6s var(--ease), transform .8s var(--ease); }
 .cue-in.on { opacity: 1; transform: none; }
 .peak-h { font: 800 clamp(40px, 6.6vw, 104px)/.95 var(--f-d); letter-spacing: -0.045em; margin: 0; max-width: 15ch; }

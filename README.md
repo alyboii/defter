@@ -72,7 +72,7 @@ Notebook'lar DataSpell için hazır: yorumlayıcı `.venv`, kernel `Python (Mida
 
 Derleme adımı olmayan statik bir site: `site/index.html`, `site/assets/style.css` ve
 `site/assets/js/` altında bölüm başına bir ES modülü (`overview`, `timeline`, `insights`, `wrapped`, `events`, `notes`).
-`site/hikaye/` kaydırmayla ilerleyen ayrı bir hikâye sayfası: portföy gün gün çizilirken arkada dünya olayları akıyor.
+`site/hikaye/` kaydırmayla ilerleyen ayrı bir hikâye sayfası: portföy gün gün çizilirken arkada dünya olayları akıyor; three.js ile çizilen 3D küre her olayın yerine dönüp oradan İstanbul'a ışık yayı çiziyor (kıta verisi: Natural Earth, world-atlas).
 Tüm rakamlar tek bir JSON'dan (`site/data/site.json`) okunur. GitHub Pages'e
 `.github/workflows/pages.yml` ile yayınlanır.
 

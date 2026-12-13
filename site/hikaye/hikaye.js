@@ -10,6 +10,18 @@ const CAT = {
   "ticaret_savaşı": ["Ticaret savaşı", "#d9960a"], "kriz": ["Kriz", "#e76624"], "teknoloji": ["Teknoloji", "#b48cf2"],
 };
 const cat = (c) => CAT[c] || [c, "#7d8a83"];
+let scene = "intro"; // kameranın şu an baktığı bölüm
+
+// olayların haritadaki yeri (tarih → enlem, boylam)
+const DC = [38.9, -77.04], TOKYO = [35.68, 139.69], TEL_AVIV = [32.08, 34.78], TAHRAN = [35.69, 51.39], HURMUZ = [26.57, 56.25];
+const PLACE = {
+  "2024-04-13": TEL_AVIV, "2024-08-05": TOKYO, "2024-09-18": DC, "2024-10-01": [31.6, 35.1], "2024-11-05": [38.6, -77.6],
+  "2025-01-27": [30.27, 120.15], "2025-04-02": [39.4, -76.5], "2025-04-09": [39.9, -76.9], "2025-06-13": TAHRAN,
+  "2025-06-22": [34.88, 50.99], "2025-06-24": [25.29, 51.53], "2025-09-17": [38.3, -77.4], "2025-10-01": [38.9, -76.4],
+  "2025-12-19": [35.2, 139.2], "2026-01-30": [40.71, -74.0], "2026-02-20": [38.0, -76.9], "2026-02-28": HURMUZ,
+  "2026-04-08": [27.4, 55.2], "2026-06-16": [36.1, 140.1], "2026-07-08": [35.1, 51.9], "2026-09-16": [39.2, -77.8],
+  "2026-11-03": [38.5, -76.7], "2026-11-20": [37.35, -121.95],
+};
 const monthsLong = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const longDate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${monthsLong[m - 1]} ${y}`; };
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -23,17 +35,62 @@ function progress(el) {
 async function boot() {
   const S = await (await fetch("../data/site.json", { cache: "no-cache" })).json();
   intro(S);
-  const film = makeFilm(S), peak = makePeak(S), race = makeRace(S);
+  const globe = { focus() {}, frame() {}, look() {} };
+  const film = makeFilm(S, globe), peak = makePeak(S), race = makeRace(S);
   year(S); ending(S); player();
+  loadGlobe(S, globe);
+  const cam = camera(film);
 
   const bar = $("#pageBar");
   const loop = () => {
     const doc = document.documentElement;
     bar.style.setProperty("--p", clamp(scrollY / (doc.scrollHeight - innerHeight)));
-    film(); peak(); race();
+    film(); peak(); race(); cam(globe);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
+}
+
+/* ---------- 3D küre: WebGL yoksa ya da yüklenemezse sayfa küresiz çalışır */
+async function loadGlobe(S, proxy) {
+  const cv = $("#globe");
+  try {
+    const { createGlobe } = await import("./globe.js");
+    const evs = S.events.map((e) => ({ ...e, lat: (PLACE[e.date] || DC)[0], lon: (PLACE[e.date] || DC)[1], color: cat(e.category)[1] }));
+    const g = await createGlobe(cv, evs);
+    Object.assign(proxy, g);
+    cv.classList.add("ready");
+  } catch (err) {
+    console.warn("3D küre yüklenemedi:", err);
+  }
+}
+
+/* sahneye göre kamera: hangi bölüm ekranın ortasındaysa küre oraya göre konumlanır */
+function camera(film) {
+  // dikey ekranda (telefon) küre üstte, yatayda sağda durur
+  const tall = () => innerWidth / innerHeight < 1;
+  const shots = {
+    intro: () => (tall() ? { dist: 5.2, offX: 0, offY: 0.55, tint: "#338ced" } : { dist: 4.0, offX: 1.05, offY: 0, tint: "#338ced" }),
+    film: () => (tall() ? { dist: 5.0, offX: 0, offY: 0.62, tint: null } : { dist: 4.4, offX: 0.62, offY: 0.25, tint: null }),
+    karar: () => (tall() ? { dist: 4.2, offX: 0, offY: 1.0, tint: "#e76624" } : { dist: 3.5, offX: 0.95, offY: 0.05, tint: "#e76624" }),
+    yaris: () => (tall() ? { dist: 6, offX: 0, offY: -2.1, tint: "#338ced" } : { dist: 5.5, offX: -2.1, offY: -1.65, tint: "#338ced" }),
+    yil: () => ({ dist: 9, offX: 0, offY: 0, tint: "#d9960a" }),
+    son: () => (tall() ? { dist: 3.2, offX: 0, offY: -1.7, tint: "#00a888" } : { dist: 2.7, offX: 0, offY: -1.5, tint: "#00a888" }),
+  };
+  const ids = Object.keys(shots).map((id) => document.getElementById(id)).filter(Boolean);
+  let lastId = "";
+  return (globe) => {
+    const mid = innerHeight / 2;
+    const sec = ids.find((el) => { const r = el.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; }) || ids[0];
+    const shot = shots[sec.id]();
+    globe.frame(shot);
+    if (sec.id !== lastId) {
+      lastId = scene = sec.id;
+      if (sec.id === "karar") globe.look(40.71, -74.0); // ABD hisseleri: New York
+      else if (sec.id === "film") film.refocus();
+      else globe.look(null);
+    }
+  };
 }
 
 /* ---------- 1. açılış: arkada akan olay başlıkları */
@@ -47,7 +104,7 @@ function intro(S) {
 }
 
 /* ---------- 2. film */
-function makeFilm(S) {
+function makeFilm(S, globe) {
   const sec = $("#film"), svg = $("#chart");
   const D = S.series.date, V = S.series.value.map((v) => v || 0), I = S.series.invested.map((v) => v || 0);
   const N = D.length;
@@ -78,7 +135,7 @@ function makeFilm(S) {
   const nice = (v) => { const e = 10 ** Math.floor(Math.log10(v)), f = v / e; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * e; };
   const kb = (v) => (v >= 1000 ? `₺${fmt(v / 1000)} bin` : money(v));
 
-  let cur = 0, last = -1, active = -2, lastTradeKey = "", vm = 0, lastVm = 0;
+  let cur = 0, last = -1, active = -2, lastTradeKey = "", vm = 0, lastVm = 0, lastPassed = -2, lastFocus = -2;
   let W = 0, H = 0, pad = 24, x, gLine, gArea, gInv, gGrid, gEv, head, glow;
   function layout() {
     W = svg.clientWidth; H = svg.clientHeight; pad = Math.max(24, W * 0.05);
@@ -100,7 +157,9 @@ function makeFilm(S) {
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(layout, 120); });
 
   const hudDate = $("#hudDate"), hudVal = $("#hudVal"), hudSub = $("#hudSub"), hudAct = $("#hudAct");
-  return function frame() {
+  frame.refocus = () => globe.focus(lastFocus, lastPassed);
+  return frame;
+  function frame() {
     const target = progress(sec) * (N - 1);
     cur += (target - cur) * (reduce ? 1 : 0.14);
     if (Math.abs(target - cur) < 0.02) cur = target;
@@ -155,6 +214,12 @@ function makeFilm(S) {
       active = a;
       newsEls.forEach((el, k) => { el.classList.toggle("on", k === a); el.classList.toggle("past", a >= 0 && k < a); });
       tickEls.forEach((el) => el.classList.toggle("on", +el.dataset.k === a));
+    }
+    let passed = -1;
+    evs.forEach((e, k) => { if (e.i <= i) passed = k; });
+    if (passed !== lastPassed || a !== lastFocus) {
+      lastPassed = passed; lastFocus = a;
+      if (scene === "film") globe.focus(a, passed);
     }
   };
 }
