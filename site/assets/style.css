@@ -73,6 +73,9 @@ nav.tabs a[aria-current="true"] { color: var(--text); background: var(--ink-2); 
 }
 .btn:hover { background: var(--ink-2); border-color: #34403a; }
 .btn:active { transform: scale(.97); }
+.btn { white-space: nowrap; }
+.btn-story { background: var(--series-1); border-color: var(--series-1); color: var(--ink-0); font-weight: 600; }
+.btn-story:hover { background: #4f9cf0; border-color: #4f9cf0; }
 
 /* ---------- genel bakış */
 section { scroll-margin-top: 72px; }
@@ -497,6 +500,7 @@ footer { color: var(--text-3); font-size: 13px; padding: 48px 0 56px; border-top
 }
 @media (max-width: 680px) {
   .wrap { padding: 0 16px; }
+  .btn[href*="github.com"] { display: none; }
   nav.tabs { display: none; }
   .big { font-size: 40px; }
   .side, .method { grid-template-columns: 1fr; }

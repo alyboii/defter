@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Defterim, dünyayla birlikte · defter.</title>
+<meta name="description" content="Üç yıllık yatırım defterim, kaydırdıkça çizilen bir film: portföyüm gün gün ilerlerken arkada dünya olayları akıyor.">
+<meta name="theme-color" content="#0b0e0d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Defterim, dünyayla birlikte · defter.">
+<meta property="og:description" content="Üç yıllık yatırım defterim, kaydırdıkça çizilen bir film.">
+<meta property="og:url" content="https://alyboii.github.io/defter/hikaye/">
+<meta property="og:image" content="https://alyboii.github.io/defter/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://alyboii.github.io/defter/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='6' fill='%23338ced'/%3E%3Cpath d='M6 15.5 9.5 11l3 2.5L16.5 7' fill='none' stroke='%230b0e0d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="hikaye.css">
+<script type="module" src="hikaye.js"></script>
+</head>
+<body>
+<a class="skip" href="#film">Hikâyeye geç</a>
+
+<header class="top">
+  <a class="brand" href="../">
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="6" fill="#338ced"/><path d="M6 15.5 9.5 11l3 2.5L16.5 7" fill="none" stroke="#0b0e0d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    defter.
+  </a>
+  <div class="top-r">
+    <button class="play" id="play" type="button" aria-pressed="false"><span class="ic" aria-hidden="true"></span><span class="tx">Oynat</span></button>
+    <a class="ghost" href="../">Panoya git</a>
+  </div>
+  <div class="bar" aria-hidden="true"><i id="pageBar"></i></div>
+</header>
+
+<main>
+  <!-- 1. AÇILIŞ -->
+  <section class="act intro" id="intro" aria-label="Giriş">
+    <div class="drift" id="drift" aria-hidden="true"></div>
+    <div class="intro-copy">
+      <p class="kick reveal" style="--d:0">2024 → 2026 · kendi ekstrelerimden</p>
+      <h1 class="display">
+        <span class="ln"><span style="--d:1">Defterim,</span></span>
+        <span class="ln"><span style="--d:2">dünyayla</span></span>
+        <span class="ln"><span style="--d:3" class="accent">birlikte.</span></span>
+      </h1>
+      <p class="lede reveal" style="--d:4">Üç yıl, 69 işlem, 23 dünya olayı. Aşağı kaydır: portföyüm gün gün çizilecek, dünya arkada akacak.</p>
+      <div class="cue reveal" style="--d:5" aria-hidden="true"><i></i>Kaydır</div>
+    </div>
+  </section>
+
+  <!-- 2. FİLM -->
+  <section class="act film" id="film" aria-label="Portföyümün üç yılı, dünya olaylarıyla">
+    <div class="stage">
+      <div class="news" id="news" aria-live="polite"></div>
+      <div class="hud">
+        <div class="hud-date num" id="hudDate"></div>
+        <div class="hud-val num" id="hudVal"></div>
+        <div class="hud-sub" id="hudSub"></div>
+        <div class="hud-act" id="hudAct"></div>
+      </div>
+      <svg class="chart" id="chart" aria-hidden="true"></svg>
+      <div class="ticker" aria-hidden="true"><div class="ticker-in" id="ticker"></div></div>
+    </div>
+  </section>
+
+  <!-- 3. ZİRVE: 14 EKİM -->
+  <section class="act peak" id="karar" aria-label="Yılın en büyük kararı">
+    <div class="stage">
+      <p class="kick cue-in" data-cue="0 1" id="peakKick"></p>
+      <h2 class="peak-h cue-in" data-cue=".02 1" id="peakH"></h2>
+      <div class="peak-bars cue-in" data-cue=".28 1" id="peakBars"></div>
+      <div class="peak-big cue-in" data-cue=".55 1">
+        <div class="num" id="peakNum">₺0</div>
+        <p id="peakTxt"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. YARIŞ -->
+  <section class="act race" id="yaris" aria-label="Aynı parayla endeksler">
+    <div class="stage">
+      <div class="race-head">
+        <p class="kick">Aynı parayı, aynı gün koysaydım</p>
+        <h2 class="h2">Yarış</h2>
+        <p class="lede">Yatırdığım her lirayı o gün bir endekse koysaydım bugün ne olurdu? Kaydır, yarışsınlar.</p>
+        <p class="race-note" id="raceNote"></p>
+      </div>
+      <div class="lanes" id="lanes"></div>
+    </div>
+  </section>
+
+  <!-- 5. GEÇEN YIL -->
+  <section class="act year" id="yil" aria-label="2025 ve 2026 karşılaştırması">
+    <div class="year-grid">
+      <div class="year-big reveal-io">
+        <p class="kick" id="yKick"></p>
+        <div class="x num" id="yX"></div>
+        <p class="lede" id="yTxt"></p>
+      </div>
+      <div class="year-rows" id="yRows"></div>
+    </div>
+  </section>
+
+  <!-- 6. KAPANIŞ -->
+  <section class="act end" id="son" aria-label="Kapanış">
+    <p class="kick reveal-io">2026'yı şöyle kapattım</p>
+    <div class="end-big num reveal-io" id="endBig"></div>
+    <p class="lede reveal-io" id="endTxt"></p>
+    <div class="end-links reveal-io">
+      <a class="btn" href="../#wrapped">Wrapped'i aç</a>
+      <a class="ghost" href="../">Tüm panoyu gör</a>
+      <a class="ghost" href="https://github.com/alyboii/defter">Kaynak kod</a>
+    </div>
+    <p class="fine">Kişisel bir veri projesi. Yatırım tavsiyesi değildir. Midas ile resmi bir bağı yoktur.</p>
+  </section>
+</main>
+<noscript><p class="fine" style="padding:24px">Bu hikâye JavaScript ile çalışır. Panoya <a href="../">buradan</a> bakabilirsin.</p></noscript>
+</body>
+</html>

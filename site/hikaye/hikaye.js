@@ -1,0 +1,270 @@
+import { $, fmt, money, months, sgn, reduce } from "../assets/js/util.js";
+
+/**
+ * "Defterim, dünyayla birlikte": kaydırmayla ilerleyen hikâye.
+ * Her sahne (act) kendi ilerlemesini (0..1) kaydırma konumundan hesaplar;
+ * film sahnesinde kaydırma bir oynatma kafasıdır ve yumuşatılarak (lerp) izlenir.
+ */
+const CAT = {
+  "savaş": ["Savaş", "#eb6263"], "merkez_bankası": ["Merkez bankası", "#338ced"], "siyaset": ["Siyaset", "#00a888"],
+  "ticaret_savaşı": ["Ticaret savaşı", "#d9960a"], "kriz": ["Kriz", "#e76624"], "teknoloji": ["Teknoloji", "#b48cf2"],
+};
+const cat = (c) => CAT[c] || [c, "#7d8a83"];
+const monthsLong = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const longDate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${monthsLong[m - 1]} ${y}`; };
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ease = (t) => 1 - Math.pow(1 - t, 3);
+
+function progress(el) {
+  const r = el.getBoundingClientRect(), travel = el.offsetHeight - innerHeight;
+  return travel > 0 ? clamp(-r.top / travel) : (r.top < innerHeight ? 1 : 0);
+}
+
+async function boot() {
+  const S = await (await fetch("../data/site.json", { cache: "no-cache" })).json();
+  intro(S);
+  const film = makeFilm(S), peak = makePeak(S), race = makeRace(S);
+  year(S); ending(S); player();
+
+  const bar = $("#pageBar");
+  const loop = () => {
+    const doc = document.documentElement;
+    bar.style.setProperty("--p", clamp(scrollY / (doc.scrollHeight - innerHeight)));
+    film(); peak(); race();
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+/* ---------- 1. açılış: arkada akan olay başlıkları */
+function intro(S) {
+  const evs = S.events.map((e) => `<span><b style="--c:${cat(e.category)[1]}">${e.date.slice(0, 4)}</b>${e.event.split(/[(;:]/)[0].trim()}</span>`);
+  const rows = [0, 1, 2, 3].map((k) => {
+    const part = evs.filter((_, i) => i % 4 === k).join("");
+    return `<div style="--t:${70 + k * 18}s;--dir:${k % 2 ? "reverse" : "normal"}">${part}${part}</div>`;
+  });
+  $("#drift").innerHTML = rows.join("");
+}
+
+/* ---------- 2. film */
+function makeFilm(S) {
+  const sec = $("#film"), svg = $("#chart");
+  const D = S.series.date, V = S.series.value.map((v) => v || 0), I = S.series.invested.map((v) => v || 0);
+  const N = D.length;
+  const idxOf = (iso) => { let i = D.findIndex((d) => d >= iso); return i < 0 ? N - 1 : i; };
+  const evs = S.events.map((e) => ({ ...e, i: idxOf(e.date) }));
+  const trades = S.trades.map((t) => ({ ...t, i: idxOf(t.d) }));
+
+  // haber katmanı
+  $("#news").innerHTML = evs.map((e, k) => {
+    const [name, c] = cat(e.category);
+    const cls = (v) => (v > 0 ? "p" : v < 0 ? "n" : "");
+    const did = e.buys || e.sells ? `<span>O günlerde: ${[e.buys && `${e.buys} alım`, e.sells && `${e.sells} satış`].filter(Boolean).join(", ")}</span>` : "";
+    return `<div class="news-item" data-k="${k}" style="--c:${c}">
+      <div class="news-tag">${name} · ${longDate(e.date)}</div>
+      <div class="news-h">${e.event.replace(/\s*\([^)]*\)/g, "")}</div>
+      <div class="news-r"><span>10 gün sonra</span><span>Ben <b class="${cls(e.mine)}">${sgn(e.mine)}</b></span><span>S&amp;P 500 <b class="${cls(e.sp)}">${sgn(e.sp)}</b></span>${did}</div>
+    </div>`;
+  }).join("");
+  const newsEls = [...document.querySelectorAll(".news-item")];
+
+  // kayan bant
+  const tick = evs.map((e, k) => `<span data-k="${k}"><b style="--c:${cat(e.category)[1]}">${e.date.slice(5).split("-").reverse().join(".")}.${e.date.slice(2, 4)}</b>${e.event.split(/[(;:]/)[0].trim()}</span>`).join("");
+  $("#ticker").innerHTML = tick + tick;
+  const tickEls = [...document.querySelectorAll("#ticker span")];
+
+  // kamera ölçeği: y ekseni o güne kadarki zirveye göre yumuşakça uzaklaşır
+  const PM = []; V.reduce((m, v, k) => (PM[k] = Math.max(m, v, I[k])), 0);
+  const nice = (v) => { const e = 10 ** Math.floor(Math.log10(v)), f = v / e; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * e; };
+  const kb = (v) => (v >= 1000 ? `₺${fmt(v / 1000)} bin` : money(v));
+
+  let cur = 0, last = -1, active = -2, lastTradeKey = "", vm = 0, lastVm = 0;
+  let W = 0, H = 0, pad = 24, x, gLine, gArea, gInv, gGrid, gEv, head, glow;
+  function layout() {
+    W = svg.clientWidth; H = svg.clientHeight; pad = Math.max(24, W * 0.05);
+    x = (i) => pad + (i / (N - 1)) * (W - pad * 2);
+    let years = `<text class="yr" x="${x(0)}" y="${H + 18}">2024</text>`;
+    for (const yr of [2025, 2026]) {
+      const xi = x(idxOf(`${yr}-01-01`));
+      years += `<line class="yl" x1="${xi}" x2="${xi}" y1="0" y2="${H}"/><text class="yr" x="${xi + 6}" y="${H + 18}">${yr}</text>`;
+    }
+    svg.innerHTML = `<defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#338ced" stop-opacity=".28"/><stop offset="1" stop-color="#338ced" stop-opacity="0"/></linearGradient></defs>
+      <g class="grid"></g>${years}
+      <path class="area" fill="url(#fill)"/><path class="inv"/><path class="ln"/><g class="evs"></g>
+      <circle class="glow" r="16"/><circle class="head" r="7"/>`;
+    gGrid = svg.querySelector(".grid"); gArea = svg.querySelector(".area"); gInv = svg.querySelector(".inv");
+    gLine = svg.querySelector(".ln"); gEv = svg.querySelector(".evs"); head = svg.querySelector(".head"); glow = svg.querySelector(".glow");
+    last = -1;
+  }
+  layout();
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(layout, 120); });
+
+  const hudDate = $("#hudDate"), hudVal = $("#hudVal"), hudSub = $("#hudSub"), hudAct = $("#hudAct");
+  return function frame() {
+    const target = progress(sec) * (N - 1);
+    cur += (target - cur) * (reduce ? 1 : 0.14);
+    if (Math.abs(target - cur) < 0.02) cur = target;
+    const i = Math.round(cur);
+    const vmT = Math.max(PM[i] * 1.18, 3000);
+    vm = vm ? vm + (vmT - vm) * (reduce ? 1 : 0.08) : vmT;
+    if (i === last && Math.abs(vm - lastVm) / vm < 0.002) return;
+    const newDay = i !== last;
+    last = i; lastVm = vm;
+
+    const y = (v) => H - (v / vm) * H;
+    let dl = "", di = "";
+    for (let k = 0; k <= i; k++) {
+      const xk = x(k).toFixed(1);
+      dl += `${k ? "L" : "M"}${xk},${y(V[k]).toFixed(1)}`;
+      di += `${k ? "L" : "M"}${xk},${y(I[k]).toFixed(1)}`;
+    }
+    gLine.setAttribute("d", dl); gInv.setAttribute("d", di);
+    gArea.setAttribute("d", `${dl}L${x(i)},${H}L${x(0)},${H}Z`);
+    const step = nice(vm / 3);
+    let gr = "";
+    for (let v = step; v < vm; v += step) gr += `<line class="yl" x1="${pad}" x2="${W - pad}" y1="${y(v)}" y2="${y(v)}"/><text class="yr" x="${W - pad}" y="${y(v) - 6}" text-anchor="end">${kb(v)}</text>`;
+    gGrid.innerHTML = gr;
+    gEv.innerHTML = evs.filter((e) => e.i <= i).map((e) => {
+      const ex = x(e.i), ey = y(V[e.i]);
+      return `<g class="ev on" style="--c:${cat(e.category)[1]}"><line x1="${ex}" x2="${ex}" y1="${ey - 46}" y2="${ey - 8}"/><rect x="${ex - 5}" y="${ey - 52}" width="10" height="10" transform="rotate(45 ${ex} ${ey - 47})"/></g>`;
+    }).join("");
+    const xi = x(i), vi = V[i];
+    head.setAttribute("cx", xi); head.setAttribute("cy", y(vi));
+    glow.setAttribute("cx", xi); glow.setAttribute("cy", y(vi));
+    if (!newDay) return;
+
+    hudDate.textContent = longDate(D[i]);
+    const empty = vi < 50;
+    hudVal.textContent = empty ? "Portföy boştu" : money(vi);
+    hudVal.classList.toggle("empty", empty);
+    const pnl = I[i] > 0 ? (vi / I[i] - 1) * 100 : 0;
+    hudSub.innerHTML = I[i] > 0 && !empty ? `<span style="color:${pnl >= 0 ? "var(--good)" : "var(--bad)"}">${sgn(pnl)}</span> <span style="color:var(--text-3)">yatırdığıma göre</span>` : "";
+
+    // o hafta ne yaptım
+    const recent = trades.filter((t) => t.i <= i && t.i > i - 6).slice(-4);
+    const key = recent.map((t) => t.d + t.s + t.side).join("|");
+    if (key !== lastTradeKey) {
+      lastTradeKey = key;
+      hudAct.innerHTML = recent.map((t) => `<span class="${t.side}">${t.s} ${t.side === "buy" ? "aldım" : "sattım"}</span>`).join("");
+    }
+
+    // arkadaki haber: son geçilen olay, 40 işlem günü boyunca
+    let a = -1;
+    evs.forEach((e, k) => { if (e.i <= i && i - e.i < 40) a = k; });
+    if (a !== active) {
+      active = a;
+      newsEls.forEach((el, k) => { el.classList.toggle("on", k === a); el.classList.toggle("past", a >= 0 && k < a); });
+      tickEls.forEach((el) => el.classList.toggle("on", +el.dataset.k === a));
+    }
+  };
+}
+
+/* ---------- 3. zirve: 14 Ekim */
+function makePeak(S) {
+  const b = S.notes.big_sale, sec = $("#karar");
+  $("#peakKick").textContent = `${longDate(b.date)} · yılın en büyük kararı`;
+  $("#peakH").innerHTML = `Tek günde <em>${b.n} işlemle</em> ABD hisselerimin çoğunu sattım.`;
+  const mx = Math.max(b.sold_usd, b.now_usd);
+  $("#peakBars").innerHTML = `
+    <div class="pb me"><span>Sattığım gün</span><i style="--w:0" data-w="${b.sold_usd / mx}"></i><b>${money(b.sold_usd, "USD")}</b></div>
+    <div class="pb"><span>Tutsaydım bugün</span><i style="--w:0" data-w="${b.now_usd / mx}"></i><b>${money(b.now_usd, "USD")}</b></div>`;
+  $("#peakTxt").textContent = `Satmasaydım bugün bu kadar daha az param olurdu. Sattıklarım o günden beri %${fmt(Math.abs(b.pct), 1)} ${b.pct < 0 ? "düştü" : "yükseldi"}.`;
+  const cues = [...sec.querySelectorAll("[data-cue]")].map((el) => [el, ...el.dataset.cue.split(" ").map(Number)]);
+  const bars = [...sec.querySelectorAll(".pb i")], num = $("#peakNum");
+  let lastN = -1;
+  return () => {
+    const p = progress(sec);
+    cues.forEach(([el, a, z]) => el.classList.toggle("on", p >= a && p <= z));
+    bars.forEach((el) => el.style.setProperty("--w", p >= 0.3 ? el.dataset.w : 0));
+    const n = Math.round(b.saved_try * ease(clamp((p - 0.55) / 0.3)));
+    if (n !== lastN) { lastN = n; num.textContent = money(n); }
+  };
+}
+
+/* ---------- 4. yarış */
+function makeRace(S) {
+  const sec = $("#yaris"), W = S.insights.what_if, inv = S.insights.invested_try;
+  const cols = { "Benim portföyüm": "#338ced", "S&P 500": "#6f7a75", "Nasdaq 100": "#6f7a75", "Dolar": "#6f7a75", "Altın": "#6f7a75" };
+  const rows = Object.entries(W);
+  const mx = Math.max(...rows.map((r) => r[1])), base = inv;
+  $("#raceNote").textContent = `Çubuklar, yatırdığım paranın (${money(inv)}) üstünde ne kadar kazandırdığını gösteriyor.`;
+  $("#lanes").innerHTML = rows.map(([k, v]) => `<div class="lane ${k === "Benim portföyüm" ? "me" : ""}" data-v="${v}">
+      <span class="nm">${k === "Benim portföyüm" ? "Ben" : k}<span class="crown" aria-hidden="true">👑</span></span><span class="vl num">₺0</span>
+      <div class="tr" style="--c:${cols[k]}"><i></i><span class="runner" aria-hidden="true">${k === "Benim portföyüm" ? "A" : ""}</span>
+</div></div>`).join("");
+  const lanes = [...sec.querySelectorAll(".lane")];
+  let lastP = -1;
+  return () => {
+    const p = progress(sec);
+    if (Math.abs(p - lastP) < 0.001) return;
+    lastP = p;
+    lanes.forEach((el, k) => {
+      const v = +el.dataset.v, t = ease(clamp((p - 0.05 - k * 0.02) / 0.75));
+      el.style.setProperty("--w", (t * Math.max(0, v - base)) / (mx - base));
+      el.querySelector(".vl").textContent = money(Math.round(v * t));
+      el.classList.toggle("win", t >= 0.999 && v === mx);
+    });
+  };
+}
+
+/* ---------- 5. geçen yıl, 6. kapanış */
+function onView(els, fn) {
+  const io = new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) { fn(en.target); io.unobserve(en.target); } }), { threshold: 0.3 });
+  els.forEach((el) => io.observe(el));
+}
+function year(S) {
+  const vs = S.wrapped.vs;
+  if (!vs) { $("#yil").remove(); return; }
+  const [a, b] = vs;
+  const kb = (v) => (v >= 1e4 ? `₺${fmt(v / 1e3)} bin` : money(v));
+  $("#yKick").textContent = `${a.year} → ${b.year} · ortalama emrim`;
+  $("#yX").textContent = `×${fmt(b.avg / a.avg, 1)}`;
+  $("#yTxt").textContent = `${money(a.avg)} → ${money(b.avg)}. Daha az tereddüt, daha büyük adımlar.`;
+  const rows = [["İşlem", a.trades, b.trades], ["Hacim", kb(a.volume), kb(b.volume)], ["Getiri", sgn(a.ret), sgn(b.ret)],
+    ["Yıl sonu", kb(a.end), kb(b.end)], ["Favori hisse", a.top, b.top], ["Favori saat", `${a.hour}:00`, `${b.hour}:00`]];
+  $("#yRows").innerHTML = `<span class="h"></span><span class="h o">${a.year}</span><span class="h" style="text-align:right">${b.year}</span>` +
+    rows.map(([l, x, y], k) => `<span style="--k:${k}">${l}</span><span class="o num" style="--k:${k}">${x}</span><b class="num" style="--k:${k}">${y}</b>`).join("");
+  onView([$("#yRows"), ...document.querySelectorAll("#yil .reveal-io")], (el) => el.classList.add("in"));
+}
+function ending(S) {
+  const W = S.wrapped, sm = S.summary;
+  const big = $("#endBig");
+  big.textContent = sgn(W.ytd);
+  $("#endTxt").innerHTML = `Yıllık getiri. S&amp;P 500'ü <b style="color:var(--text)">${fmt(W.ytd - W.sp_ytd, 1)} puan</b> geçtim. Üç yılda ${money(sm.invested_try)} yatırdım, defterim bugün ${money(sm.value_try)}.`;
+  onView([...document.querySelectorAll("#son .reveal-io")], (el) => {
+    el.classList.add("in");
+    if (el === big && !reduce) {
+      const t0 = performance.now();
+      const st = (t) => { const p = ease(clamp((t - t0) / 1400)); big.textContent = "+%" + fmt(W.ytd * p, 1); if (p < 1) requestAnimationFrame(st); };
+      requestAnimationFrame(st);
+    }
+  });
+}
+
+/* ---------- oynat: sayfayı kendiliğinden kaydır, kullanıcı dokununca dur */
+function player() {
+  const btn = $("#play"), film = $("#film");
+  let on = false, last = 0;
+  const set = (v) => { on = v; btn.setAttribute("aria-pressed", v); btn.querySelector(".tx").textContent = v ? "Durdur" : "Oynat"; };
+  const step = (t) => {
+    if (!on) return;
+    const dt = Math.min(50, t - (last || t)); last = t;
+    const inFilm = scrollY >= film.offsetTop - 2 && scrollY < film.offsetTop + film.offsetHeight - innerHeight;
+    const speed = inFilm ? (film.offsetHeight - innerHeight) / 42000 : innerHeight / 2600; // film ~42 sn
+    scrollTo(0, scrollY + speed * dt);
+    if (scrollY + innerHeight >= document.documentElement.scrollHeight - 2) { set(false); return; }
+    requestAnimationFrame(step);
+  };
+  btn.addEventListener("click", () => {
+    if (on) { set(false); return; }
+    set(true); last = 0;
+    if (scrollY < film.offsetTop) scrollTo(0, film.offsetTop);
+    requestAnimationFrame(step);
+  });
+  const stop = () => on && set(false);
+  addEventListener("wheel", stop, { passive: true });
+  addEventListener("touchstart", stop, { passive: true });
+  addEventListener("keydown", (e) => { if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", " ", "Home", "End"].includes(e.key)) stop(); });
+}
+
+boot();
