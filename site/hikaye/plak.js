@@ -23,15 +23,46 @@ export function buildModel(S, year, cat) {
     days.push({ f: frac(D[i]), r: clamp(r, -0.12, 0.12) });
   }
   const trades = S.trades.filter((t) => t.d.startsWith(String(year))).map((t) => ({ ...t, f: frac(t.d) + 0.5 / 365 }));
-  const bySym = new Map();
-  trades.forEach((t) => bySym.set(t.s, (bySym.get(t.s) || 0) + (t.a || 0)));
-  const syms = [...bySym.entries()].sort((a, b) => b[1] - a[1]);
-  const color = new Map(syms.map(([s], i) => [s, `hsl(${(212 + i * 137.508) % 360} 78% ${i ? 64 : 62}%)`]));
   const vs = (S.wrapped.vs || []).find((v) => v.year === year);
   const ret = year === S.wrapped.year ? S.wrapped.ytd : vs ? vs.ret : null;
   const events = S.events.filter((e) => e.date.startsWith(String(year))).map((e) => ({ ...e, f: frac(e.date), c: cat(e.category)[1] }));
   const last = D.filter((d) => d.startsWith(String(year))).pop();
-  return { year, days, trades, syms, color, ret, events, maxA: Math.max(1, ...trades.map((t) => t.a || 0)), partial: frac(last) < 0.99, lastF: frac(last) };
+  return finish({ year, days, trades, events, partial: frac(last) < 0.99, lastF: frac(last),
+    center: { big: pctTxt(ret), sub: `${trades.length} işlem · ${new Set(trades.map((t) => t.s)).size} hisse` }, wave: "iç dalga günlük getiri" });
+}
+
+const pctTxt = (v) => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v).toFixed(1).replace(".", ",")}`);
+const tlTxt = (v) => `${v >= 0 ? "+" : "−"}₺${Math.round(Math.abs(v)).toLocaleString("tr-TR")}`;
+
+function finish(M) {
+  const bySym = new Map();
+  M.trades.forEach((t) => bySym.set(t.s, (bySym.get(t.s) || 0) + (t.a || 0)));
+  M.syms = [...bySym.entries()].sort((a, b) => b[1] - a[1]);
+  M.color = new Map(M.syms.map(([s], i) => [s, `hsl(${(212 + i * 137.508) % 360} 78% ${i ? 64 : 62}%)`]));
+  M.maxA = Math.max(1, ...M.trades.map((t) => t.a || 0));
+  return M;
+}
+
+/** Yüklenen ekstrelerden plak: iğneler işlemler, iç dalga para girişi/çıkışı, ortada satışlardaki getiri.
+ *  Günlük fiyat gerektirmez; bu yüzden herkesin ekstresiyle tarayıcıda çalışır. */
+export function buildUserModel(C, year, allEvents, cat) {
+  const y0 = Date.UTC(year, 0, 1), span = Date.UTC(year + 1, 0, 1) - y0;
+  const frac = (iso) => (Date.parse(iso) - y0) / span;
+  const inYear = (x) => x.d.startsWith(String(year));
+  const trades = C.trades.filter(inYear).map((t) => ({ ...t, f: frac(t.d) + 0.5 / 365 }));
+  const flows = new Map();
+  C.cash.filter(inYear).forEach((c) => flows.set(c.d, (flows.get(c.d) || 0) + c.a));
+  const maxF = Math.max(1, ...[...flows.values()].map(Math.abs));
+  const days = [...flows.entries()].map(([d, a]) => ({ f: frac(d), r: Math.sign(a) * 0.12 * Math.sqrt(Math.abs(a) / maxF) }));
+  const sm = C.summary(String(year));
+  const center = sm.pct != null
+    ? { big: pctTxt(sm.pct), sub: `satışlarımda · ${tlTxt(sm.pnl)}` }
+    : { big: String(sm.trades), sub: "işlem" };
+  const events = allEvents.filter((e) => e.date.startsWith(String(year))).map((e) => ({ ...e, f: frac(e.date), c: cat(e.category)[1] }));
+  const dates = [...trades.map((t) => t.d), ...C.cash.filter(inYear).map((c) => c.d)].sort();
+  const lastF = dates.length ? frac(dates[dates.length - 1]) : 1;
+  const now = new Date(), partial = year >= now.getFullYear();
+  return finish({ year, days, trades, events, partial, lastF: partial ? Math.max(lastF, frac(now.toISOString().slice(0, 10))) : 1, center, wave: "iç dalga para girişi ve çıkışı", user: true });
 }
 
 /** t: 0..1 iğnenin ilerlemesi. size: tuval kenarı (css px). */
@@ -115,10 +146,10 @@ export function drawRecord(g, size, M, t = 1, { hover = null, fonts = {} } = {})
   g.strokeStyle = top; g.lineWidth = s * 0.006; g.beginPath(); g.arc(c, c, s * 0.135, 0, TAU); g.stroke();
   g.fillStyle = "#0b0e0d";
   g.font = `700 ${Math.round(s * 0.024)}px ${fU}`; g.fillText(`${M.year}${M.partial ? " · şimdiye kadar" : ""}`, c, c - s * 0.068);
-  const retTxt = M.ret == null ? "—" : `${M.ret >= 0 ? "+" : "−"}%${Math.abs(M.ret).toFixed(1).replace(".", ",")}`;
-  g.font = `800 ${Math.round(s * 0.068)}px ${fD}`; g.fillText(retTxt, c, c + s * 0.004);
+  const big = M.center.big;
+  g.font = `800 ${Math.round(s * (big.length > 7 ? 0.056 : 0.068))}px ${fD}`; g.fillText(big, c, c + s * 0.004);
   g.font = `600 ${Math.round(s * 0.02)}px ${fU}`; g.fillStyle = "#4a5550";
-  g.fillText(`${M.trades.length} işlem · ${M.syms.length} hisse`, c, c + s * 0.062);
+  g.fillText(M.center.sub, c, c + s * 0.062);
   g.fillStyle = "#0b0e0d"; g.beginPath(); g.arc(c, c, s * 0.008, 0, TAU); g.fill();
 
   // iğne
@@ -140,7 +171,7 @@ export async function storyImage(M, extra) {
   const fD = "'Bricolage Grotesque', Geist, sans-serif", fU = "Geist, system-ui, sans-serif";
   g.textAlign = "left"; g.textBaseline = "alphabetic";
   g.fillStyle = "#9aa6a0"; g.font = `600 38px ${fU}`; g.fillText(`${M.year} · yatırım yılım`, 80, 170);
-  g.fillStyle = "#f2f5f3"; g.font = `800 112px ${fD}`; g.fillText("Yılın plağı", 76, 290);
+  g.fillStyle = "#f2f5f3"; g.font = `800 112px ${fD}`; g.fillText(extra.title || "Yılın plağı", 76, 290);
   const rec = document.createElement("canvas"); rec.width = rec.height = 960;
   drawRecord(rec.getContext("2d"), 960, M, 1);
   g.drawImage(rec, 60, 360);
@@ -154,7 +185,7 @@ export async function storyImage(M, extra) {
     g.fillStyle = "#f2f5f3"; g.font = `800 44px ${fD}`; g.fillText(sym, x + 44, yy + 34);
   });
   g.fillStyle = "#6f7a75"; g.font = `500 28px ${fU}`;
-  g.fillText("Dış iğneler alım, içe dönükler satış · iç dalga günlük getiri", 80, 1700);
+  g.fillText(`Dış iğneler alım, içe dönükler satış · ${M.wave}`, 80, 1700);
   g.fillStyle = "#f2f5f3"; g.font = `700 36px ${fU}`; g.fillText(extra.url, 80, 1820);
   return new Promise((res) => cv.toBlob(res, "image/png"));
 }

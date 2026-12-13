@@ -109,10 +109,10 @@
       <div class="plak-copy">
         <p class="kick">Yılın plağı</p>
         <h2 class="h2" id="plakH">Bir yıl,<br>tek bir plakta.</h2>
-        <p class="lede">Her yatırımcının yılı farklı bir plak çıkarır. Bu benimki: işlemlerim ve günlük getirim, kimseninkine benzemeyen bir desene dönüştü.</p>
+        <p class="lede" id="plakLede">Her yatırımcının yılı farklı bir plak çıkarır. Bu benimki: işlemlerim ve günlük getirim, kimseninkine benzemeyen bir desene dönüştü.</p>
         <ul class="plak-key">
           <li><i class="k-buy"></i><b>Dışa uzanan iğne</b> alım, <b>içe dönük</b> satış. Uzunluğu tutar, rengi hisse.</li>
-          <li><i class="k-wave"></i><b>İç dalga</b> her gün: yükselen gün dışa yeşil, düşen gün içe kırmızı.</li>
+          <li><i class="k-wave"></i><span id="plakWave"><b>İç dalga</b> her gün: yükselen gün dışa yeşil, düşen gün içe kırmızı.</span></li>
           <li><i class="k-ev"></i><b>Kenardaki elmaslar</b> o yılın dünya olayları.</li>
         </ul>
         <div class="plak-syms" id="plakSyms"></div>
@@ -120,6 +120,17 @@
           <div class="seg" role="group" aria-label="Yıl seç" id="plakYears"></div>
           <button class="ghost" type="button" id="plakPlay">Yeniden çal</button>
           <button class="btn" type="button" id="plakSave">Hikâye görseli indir</button>
+        </div>
+        <div class="plak-up" id="plakUp">
+          <input type="file" id="plakFile" accept="application/pdf,.pdf" multiple hidden>
+          <label for="plakFile" class="drop" id="plakDrop">
+            <span class="drop-ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
+            </span>
+            <span class="drop-t"><b>Kendi plağını çıkar</b><span id="plakMsg">Midas hesap ekstreni (PDF) buraya bırak ya da seç. BIST ve ABD ekstrelerini birlikte yükleyebilirsin.</span></span>
+          </label>
+          <p class="drop-note">Dosyan bu cihazdan çıkmaz: ekstre tarayıcında okunur, hiçbir sunucuya gönderilmez. Ad, kimlik ve IBAN bilgileri okunmaz.</p>
+          <button class="ghost" type="button" id="plakMine" hidden>Benim plağıma dön</button>
         </div>
       </div>
       <div class="plak-disc">

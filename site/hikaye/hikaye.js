@@ -70,16 +70,29 @@ async function loadGlobe(S, proxy) {
 
 /* ---------- yılın plağı: görününce iğne bir tur atar */
 async function plak(S) {
-  const { buildModel, drawRecord, storyImage } = await import("./plak.js");
+  const { buildModel, buildUserModel, drawRecord, storyImage } = await import("./plak.js");
   await document.fonts.ready;
   const cv = $("#plakCv"), g = cv.getContext("2d"), tip = $("#plakTip"), sec = $("#plak");
-  const years = [...new Set(S.trades.map((t) => +t.d.slice(0, 4)))].filter((y) => (S.wrapped.vs || []).some((v) => v.year === y) || y === S.wrapped.year);
-  let M = buildModel(S, S.wrapped.year, cat), t = 0, t0 = 0, hover = null, hits = [], size = 0;
+  const myYears = [...new Set(S.trades.map((t) => +t.d.slice(0, 4)))].filter((y) => (S.wrapped.vs || []).some((v) => v.year === y) || y === S.wrapped.year);
+  let user = null; // yüklenen ekstrelerin birleşik hâli
+  const ledeMine = $("#plakLede").textContent;
+  const model = (y) => (user ? buildUserModel(user, y, S.events, cat) : buildModel(S, y, cat));
+  let M = model(S.wrapped.year), t = 0, t0 = 0, hover = null, hits = [], size = 0;
   const fit = () => { size = cv.clientWidth; const dpr = Math.min(devicePixelRatio, 2); cv.width = cv.height = Math.round(size * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); };
   const draw = () => { hits = drawRecord(g, size, M, t, { hover }); };
   const syms = () => {
     $("#plakSyms").innerHTML = M.syms.slice(0, 8).map(([s, a]) => `<span style="--c:${M.color.get(s)}"><i></i>${s}</span>`).join("");
-    $("#plakH").innerHTML = `${M.year},<br>tek bir plakta.`;
+    $("#plakH").innerHTML = user ? `Senin ${M.year}'n,<br>tek bir plakta.` : `${M.year},<br>tek bir plakta.`;
+    $("#plakWave").innerHTML = user
+      ? "<b>İç dalga</b> para hareketlerin: yatırdığın gün dışa yeşil, çektiğin gün içe kırmızı."
+      : "<b>İç dalga</b> her gün: yükselen gün dışa yeşil, düşen gün içe kırmızı.";
+    $(".plak-disc").classList.toggle("user", !!user);
+    $("#plakLede").textContent = user
+      ? "Bu plak senin ekstrenden çizildi. Ortadaki rakam sattığın hisselerdeki getirin; günlük fiyat gerekmediği için hesap tamamen cihazında yapıldı."
+      : ledeMine;
+  };
+  const yearsUI = (ys, sel) => {
+    $("#plakYears").innerHTML = ys.map((y) => `<button type="button" data-y="${y}" aria-pressed="${y === sel}">${y}</button>`).join("");
   };
   const play = () => {
     if (reduce) { t = 1; draw(); return; }
@@ -87,17 +100,17 @@ async function plak(S) {
     const step = (now) => { t = Math.min(1, (now - t0) / 4200); draw(); if (t < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   };
-  $("#plakYears").innerHTML = years.map((y) => `<button type="button" data-y="${y}" aria-pressed="${y === M.year}">${y}</button>`).join("");
+  yearsUI(myYears, M.year);
   $("#plakYears").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     document.querySelectorAll("#plakYears button").forEach((x) => x.setAttribute("aria-pressed", x === b));
-    M = buildModel(S, +b.dataset.y, cat); syms(); play();
+    M = model(+b.dataset.y); syms(); play();
   });
   $("#plakPlay").addEventListener("click", play);
   $("#plakSave").addEventListener("click", async () => {
     const btn = $("#plakSave"), old = btn.textContent; btn.textContent = "Hazırlanıyor…";
-    const blob = await storyImage(M, { url: "alyboii.github.io/defter" });
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `yilin-plagi-${M.year}.png`; a.click();
+    const blob = await storyImage(M, { url: "alyboii.github.io/defter", title: user ? "Benim plağım" : "Yılın plağı" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${user ? "plagim" : "yilin-plagi"}-${M.year}.png`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000); btn.textContent = old;
   });
   cv.addEventListener("pointermove", (e) => {
@@ -115,6 +128,43 @@ async function plak(S) {
     if (best != null) { tip.style.left = e.clientX + "px"; tip.style.top = e.clientY + "px"; }
   });
   cv.addEventListener("pointerleave", () => { hover = null; tip.classList.remove("on"); draw(); });
+
+  // ---- kendi ekstreni yükle: dosya tarayıcıda okunur, hiçbir yere gönderilmez
+  const drop = $("#plakDrop"), msg = $("#plakMsg"), file = $("#plakFile"), mine = $("#plakMine");
+  const defaultMsg = msg.textContent;
+  const fxDay = new Map(S.series.date.map((d, i) => [d, S.series.value_usd[i] > 1 ? S.series.value[i] / S.series.value_usd[i] : null]));
+  const fxAt = (iso) => fxDay.get(iso) || null;
+  const state = (cls, text) => { drop.classList.remove("busy", "err", "ok"); if (cls) drop.classList.add(cls); msg.textContent = text; };
+  const load = async (files) => {
+    const pdfs = [...files].filter((f) => /\.pdf$/i.test(f.name) || f.type === "application/pdf");
+    if (!pdfs.length) return state("err", "PDF bulunamadı. Midas'ın PDF hesap ekstresini seç.");
+    state("busy", pdfs.length > 1 ? `${pdfs.length} ekstre okunuyor…` : "Ekstre okunuyor…");
+    try {
+      const E = await import("./ekstre.js");
+      const parts = [];
+      for (const f of pdfs) parts.push(await E.parseFile(f));
+      const C = E.combine(parts, fxAt);
+      if (!C.trades.length) throw new Error(parts.some((p) => p.midas) ? "Bu ekstrede gerçekleşmiş işlem bulunamadı." : "Bu bir Midas hesap ekstresine benzemiyor.");
+      user = C;
+      const y = C.years[C.years.length - 1];
+      yearsUI(C.years, y); M = model(y); syms(); play();
+      const mk = C.markets.map((m) => (m === "us" ? "ABD" : "BIST")).join(" + ");
+      state("ok", `${C.trades.length} işlem okundu (${mk}). Plağın hazır; yıl seçip görselini indirebilirsin.`);
+      mine.hidden = false;
+      sec.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    } catch (e) {
+      state("err", e.message || "Ekstre okunamadı.");
+    }
+  };
+  file.addEventListener("change", () => { if (file.files.length) load(file.files); file.value = ""; });
+  ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => { if (e.dataTransfer?.files?.length) load(e.dataTransfer.files); });
+  mine.addEventListener("click", () => {
+    user = null; mine.hidden = true; state(null, defaultMsg);
+    yearsUI(myYears, S.wrapped.year); M = model(S.wrapped.year); syms(); play();
+  });
+
   fit(); syms(); draw();
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { fit(); draw(); }, 120); });
   let played = false;
