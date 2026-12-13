@@ -103,22 +103,29 @@
     </div>
   </section>
 
-  <!-- 3b. PORTFÖY ŞEHRİ -->
-  <section class="act city" id="sehir" aria-label="Portföy şehrim: her hisse bir bina">
-    <div class="stage">
-      <canvas class="c3d" id="cityCv" aria-hidden="true"></canvas>
-      <div class="s3-head">
-        <p class="kick">Portföy şehrim</p>
-        <h2 class="h2">Her hisse<br>bir bina.</h2>
-        <p class="lede">Yükseklik o hisseye yatırdığım para, renk kâr ya da zarar. Sattıklarım hayalete dönüşüyor. Kaydırdıkça şehir büyüyor; fareyle döndürüp binaların üstüne gelebilirsin.</p>
+  <!-- 3b. YILIN PLAĞI -->
+  <section class="act plak" id="plak" aria-label="Yılın plağı: bir yatırım yılı tek bir eserde">
+    <div class="plak-grid">
+      <div class="plak-copy">
+        <p class="kick">Yılın plağı</p>
+        <h2 class="h2" id="plakH">Bir yıl,<br>tek bir plakta.</h2>
+        <p class="lede">Her yatırımcının yılı farklı bir plak çıkarır. Bu benimki: işlemlerim ve günlük getirim, kimseninkine benzemeyen bir desene dönüştü.</p>
+        <ul class="plak-key">
+          <li><i class="k-buy"></i><b>Dışa uzanan iğne</b> alım, <b>içe dönük</b> satış. Uzunluğu tutar, rengi hisse.</li>
+          <li><i class="k-wave"></i><b>İç dalga</b> her gün: yükselen gün dışa yeşil, düşen gün içe kırmızı.</li>
+          <li><i class="k-ev"></i><b>Kenardaki elmaslar</b> o yılın dünya olayları.</li>
+        </ul>
+        <div class="plak-syms" id="plakSyms"></div>
+        <div class="plak-ctl">
+          <div class="seg" role="group" aria-label="Yıl seç" id="plakYears"></div>
+          <button class="ghost" type="button" id="plakPlay">Yeniden çal</button>
+          <button class="btn" type="button" id="plakSave">Hikâye görseli indir</button>
+        </div>
       </div>
-      <div class="s3-hud">
-        <div class="hud-date num" id="ctDate"></div>
-        <div class="hud-val num" id="ctCount"></div>
-        <div class="hud-sub" id="ctSub"></div>
+      <div class="plak-disc">
+        <canvas id="plakCv" role="img" aria-label="Yılın plağı"></canvas>
+        <div class="pin-tip plak-tip" id="plakTip" aria-hidden="true"></div>
       </div>
-      <div class="city-legend" aria-hidden="true"><span><i style="--c:#2fd39a"></i>Kârda</span><span><i style="--c:#ff5a5f"></i>Zararda</span><span><i style="--c:#6f8aa0"></i>Taşındı</span><span><i class="g"></i>Satıldı</span></div>
-      <div class="pin-tip city-tip" id="cityTip" aria-hidden="true"></div>
     </div>
   </section>
 

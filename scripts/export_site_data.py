@@ -268,41 +268,10 @@ def main():
     realized = [dict(symbol=x.symbol, market=x.market, pct=r(x.pnl_pct * 100, 1), pnl=r(x.pnl), ccy=x.currency,
                      days=int(x.holding_days), sold=x.sell_date.strftime("%Y-%m-%d")) for x in fifo.itertuples()]
 
-    # --- portföy şehri: her hisse bir bina (yatırılan TL, ilk alım, son durum, getiri)
+    # --- yılın plağı için her işlemin TL tutarı
     fxs = fx.sort_index()
     def try_amt(t):
         return t.gross_amount * (float(fxs.asof(t.datetime.normalize())) if t.currency == "USD" else 1.0)
-    held = {h.symbol: h for h in hold.itertuples()}
-    tr_path = Path(__file__).resolve().parents[1] / "data/processed/transfers.csv"
-    moved = {}
-    if tr_path.exists():
-        trf = pd.read_csv(tr_path, parse_dates=["datetime"])
-        moved = {t.symbol: t.datetime.strftime("%Y-%m-%d") for t in trf[trf.description.str.contains("Çıkış")].itertuples()}
-    city = []
-    for sym, g in fills.sort_values("datetime").groupby("symbol"):
-        buys = g[g.side == "buy"]
-        if buys.empty:
-            continue
-        lots = fifo[fifo.symbol == sym]
-        if sym in held:
-            h = held[sym]; basis = h.avg_cost * h.qty
-            pct = h.unrealized_pnl / basis * 100 if basis else 0.0
-        elif len(lots):
-            w = (lots.pnl / lots.pnl_pct.where(lots.pnl_pct != 0)).abs().fillna(0)
-            pct = float((lots.pnl_pct * w).sum() / w.sum() * 100) if w.sum() else float(lots.pnl_pct.mean() * 100)
-        else:
-            pct = 0.0
-        sells = g[g.side == "sell"]
-        if sym in moved and sells.empty:
-            city.append(dict(s=sym, m="tr", inv=r(sum(try_amt(t) for t in buys.itertuples()), 0),
-                             a=buys.datetime.min().strftime("%Y-%m-%d"), z=moved[sym], pct=None, n=int(len(g)), moved=True))
-            continue
-        city.append(dict(s=sym, m="us" if g.market.iloc[0] != "BIST" else "tr",
-                         inv=r(sum(try_amt(t) for t in buys.itertuples()), 0),
-                         a=buys.datetime.min().strftime("%Y-%m-%d"),
-                         z=None if sym in held or sells.empty else sells.datetime.max().strftime("%Y-%m-%d"),
-                         pct=r(pct, 1), n=int(len(g))))
-    city.sort(key=lambda c: c["a"])
 
     first_dep = cash[cash.type == "para yatırma"].exec_dt.min()
     summary = dict(
@@ -320,8 +289,9 @@ def main():
     OUT.write_text(json.dumps(dict(summary=summary, series=series, bench_start=BENCH_START, bench=bench_ret,
                                    events=ev, wrapped=wrapped, holdings=holdings, realized=realized,
                                    insights=insights, notes=notes,
-                                   timeline=dict(year=y, items=tl), city=city,
-                                   trades=[dict(d=t.datetime.strftime("%Y-%m-%d"), s=t.symbol, side=t.side, m="us" if t.market != "BIST" else "tr")
+                                   timeline=dict(year=y, items=tl),
+                                   trades=[dict(d=t.datetime.strftime("%Y-%m-%d"), s=t.symbol, side=t.side, m="us" if t.market != "BIST" else "tr",
+                                                a=r(try_amt(t), 0), h=int(t.datetime.hour))
                                            for t in fills.sort_values("datetime").itertuples()]),
                               ensure_ascii=False, separators=(",", ":")))
     print(f"-> {OUT} ({OUT.stat().st_size / 1024:.0f} KB)")

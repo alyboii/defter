@@ -41,6 +41,7 @@ async function boot() {
   year(S); ending(S); player();
   loadGlobe(S, globe);
   load3d(S);
+  plak(S);
   const cam = camera(film);
 
   const bar = $("#pageBar");
@@ -67,12 +68,65 @@ async function loadGlobe(S, proxy) {
   }
 }
 
+/* ---------- yılın plağı: görününce iğne bir tur atar */
+async function plak(S) {
+  const { buildModel, drawRecord, storyImage } = await import("./plak.js");
+  await document.fonts.ready;
+  const cv = $("#plakCv"), g = cv.getContext("2d"), tip = $("#plakTip"), sec = $("#plak");
+  const years = [...new Set(S.trades.map((t) => +t.d.slice(0, 4)))].filter((y) => (S.wrapped.vs || []).some((v) => v.year === y) || y === S.wrapped.year);
+  let M = buildModel(S, S.wrapped.year, cat), t = 0, t0 = 0, hover = null, hits = [], size = 0;
+  const fit = () => { size = cv.clientWidth; const dpr = Math.min(devicePixelRatio, 2); cv.width = cv.height = Math.round(size * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  const draw = () => { hits = drawRecord(g, size, M, t, { hover }); };
+  const syms = () => {
+    $("#plakSyms").innerHTML = M.syms.slice(0, 8).map(([s, a]) => `<span style="--c:${M.color.get(s)}"><i></i>${s}</span>`).join("");
+    $("#plakH").innerHTML = `${M.year},<br>tek bir plakta.`;
+  };
+  const play = () => {
+    if (reduce) { t = 1; draw(); return; }
+    t0 = performance.now(); t = 0;
+    const step = (now) => { t = Math.min(1, (now - t0) / 4200); draw(); if (t < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  };
+  $("#plakYears").innerHTML = years.map((y) => `<button type="button" data-y="${y}" aria-pressed="${y === M.year}">${y}</button>`).join("");
+  $("#plakYears").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    document.querySelectorAll("#plakYears button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    M = buildModel(S, +b.dataset.y, cat); syms(); play();
+  });
+  $("#plakPlay").addEventListener("click", play);
+  $("#plakSave").addEventListener("click", async () => {
+    const btn = $("#plakSave"), old = btn.textContent; btn.textContent = "Hazırlanıyor…";
+    const blob = await storyImage(M, { url: "alyboii.github.io/defter" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `yilin-plagi-${M.year}.png`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000); btn.textContent = old;
+  });
+  cv.addEventListener("pointermove", (e) => {
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    let best = null, bd = (size * 0.03) ** 2;
+    hits.forEach((h) => { const d = (h.x - x) ** 2 + (h.y - y) ** 2; if (d < bd) { bd = d; best = h.k; } });
+    if (best !== hover) {
+      hover = best; draw(); tip.classList.toggle("on", best != null);
+      if (best != null) {
+        const tr = M.trades[best];
+        tip.style.setProperty("--c", M.color.get(tr.s));
+        tip.innerHTML = `<small>${tr.side === "buy" ? "Alım" : "Satış"} · ${longDate(tr.d)}</small>${tr.s} · ${money(tr.a)}<em>${tr.m === "us" ? "ABD" : "BIST"} · saat ${String(tr.h).padStart(2, "0")}:00 civarı</em>`;
+      }
+    }
+    if (best != null) { tip.style.left = e.clientX + "px"; tip.style.top = e.clientY + "px"; }
+  });
+  cv.addEventListener("pointerleave", () => { hover = null; tip.classList.remove("on"); draw(); });
+  fit(); syms(); draw();
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { fit(); draw(); }, 120); });
+  let played = false;
+  new IntersectionObserver(([e]) => { if (e.isIntersecting && !played) { played = true; play(); } }, { threshold: 0.35 }).observe(sec);
+}
+
 /* ---------- zaman tüneli ve portföy şehri: yaklaşınca yüklenir */
 function load3d(S) {
   const go = async () => {
     try {
       await document.fonts.ready;
-      const { createTunnel, createCity } = await import("./scenes3d.js");
+      const { createTunnel } = await import("./scenes3d.js");
       const D = S.series.date, V = S.series.value, I = S.series.invested;
       const tn = $("#tunel"), tDate = $("#tnDate"), tVal = $("#tnVal"), tSub = $("#tnSub");
       let lastI = -1;
@@ -85,30 +139,13 @@ function load3d(S) {
         const pnl = inv > 0 ? (v / inv - 1) * 100 : 0;
         tSub.innerHTML = inv > 0 && v >= 50 ? `<span style="color:var(--${pnl >= 0 ? "good" : "bad"})">${sgn(pnl)}</span> yatırdığıma göre` : "";
       });
-      const ct = $("#sehir"), tip = $("#cityTip");
-      createCity($("#cityCv"), S, () => progress(ct), {
-        frame(iso, n, top) {
-          $("#ctDate").textContent = longDate(iso);
-          $("#ctCount").textContent = `${n} bina ayakta`;
-          $("#ctSub").textContent = top ? `En yüksek kule: ${top}` : "";
-        },
-        hover(c) {
-          tip.classList.toggle("on", !!c);
-          if (!c) return;
-          const color = c.moved ? "#6f8aa0" : c.pct >= 0 ? "#2fd39a" : "#ff5a5f";
-          const state = c.moved ? `${longDate(c.z)} tarihinde başka kuruma taşındı` : c.z ? `${longDate(c.z)} tarihinde sattım · ${sgn(c.pct)}` : `Hâlâ elimde · ${sgn(c.pct)}`;
-          tip.style.setProperty("--c", color);
-          tip.innerHTML = `<small>${c.m === "us" ? "ABD" : "BIST"} · ${c.n} işlem</small>${c.s} · ${money(c.inv)} yatırdım<em>İlk alım ${longDate(c.a)}. ${state}</em>`;
-        },
-        move(x, y) { tip.style.left = x + "px"; tip.style.top = y + "px"; },
-      });
     } catch (err) {
       console.warn("3D sahneler yüklenemedi:", err);
       document.querySelectorAll(".s3-fallback").forEach((el) => (el.hidden = false));
     }
   };
   const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); go(); } }, { rootMargin: "1200px 0px" });
-  ["#tunel", "#sehir"].forEach((q) => io.observe($(q)));
+  io.observe($("#tunel"));
 }
 
 /* sahneye göre kamera: hangi bölüm ekranın ortasındaysa küre oraya göre konumlanır */
@@ -122,8 +159,8 @@ function camera(film) {
     karar: () => (tall() ? { dist: 4.2, offX: 0, offY: 1.0, tint: "#e76624" } : { dist: 3.5, offX: 0.95, offY: 0.05, tint: "#e76624" }),
     yaris: () => (tall() ? { dist: 6, offX: 0, offY: -2.1, tint: "#338ced" } : { dist: 5.5, offX: -2.1, offY: -1.65, tint: "#338ced" }),
     yil: () => ({ dist: 9, offX: 0, offY: 0, tint: "#d9960a" }),
+    plak: () => ({ dist: 30, offX: 0, offY: 0, tint: null }),
     tunel: () => ({ dist: 30, offX: 0, offY: 0, tint: null }),
-    sehir: () => ({ dist: 30, offX: 0, offY: 0, tint: null }),
     son: () => (tall() ? { dist: 3.2, offX: 0, offY: -1.7, tint: "#00a888" } : { dist: 2.7, offX: 0, offY: -1.5, tint: "#00a888" }),
   };
   const ids = Object.keys(shots).map((id) => document.getElementById(id)).filter(Boolean);

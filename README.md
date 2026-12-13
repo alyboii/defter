@@ -72,7 +72,7 @@ Notebook'lar DataSpell için hazır: yorumlayıcı `.venv`, kernel `Python (Mida
 
 Derleme adımı olmayan statik bir site: `site/index.html`, `site/assets/style.css` ve
 `site/assets/js/` altında bölüm başına bir ES modülü (`overview`, `timeline`, `insights`, `wrapped`, `events`, `notes`).
-`site/hikaye/` kaydırmayla ilerleyen ayrı bir hikâye sayfası: portföy gün gün çizilirken arkada dünya olayları akıyor; three.js ile çizilen 3D küre her olayın yerine dönüp oradan İstanbul'a ışık yayı çiziyor (kıta verisi: Natural Earth, world-atlas). İki 3D sahne daha var: portföy çizgisinin içinden uçulan bir zaman tüneli ve her hissenin bir bina olduğu portföy şehri (`site/hikaye/scenes3d.js`). Olay fotoğrafları Wikimedia Commons'tan, sitede her birinin sahibi ve lisansı yazıyor; liste `site/data/photos.json`.
+`site/hikaye/` kaydırmayla ilerleyen ayrı bir hikâye sayfası: portföy gün gün çizilirken arkada dünya olayları akıyor; three.js ile çizilen 3D küre her olayın yerine dönüp oradan İstanbul'a ışık yayı çiziyor (kıta verisi: Natural Earth, world-atlas). Bir de portföy çizgisinin içinden uçulan 3D zaman tüneli var (`site/hikaye/scenes3d.js`). "Yılın plağı" bir yatırım yılını tek bir dairesel esere çevirir: her işlem bir iğne, her gün bir dalga, her dünya olayı bir elmas; yalnızca işlem listesi ve günlük değerle çalıştığı için her kullanıcının verisine uygulanabilir ve Instagram hikâyesi boyutunda görsel olarak indirilebilir (`site/hikaye/plak.js`). Olay fotoğrafları Wikimedia Commons'tan, sitede her birinin sahibi ve lisansı yazıyor; liste `site/data/photos.json`.
 Tüm rakamlar tek bir JSON'dan (`site/data/site.json`) okunur. GitHub Pages'e
 `.github/workflows/pages.yml` ile yayınlanır.
 

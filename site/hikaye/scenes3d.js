@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 /**
- * İki 3D sahne: zaman tüneli (portföy çizgisinin içinden uçuş) ve portföy şehri (her hisse bir bina).
+ * 3D zaman tüneli: portföy çizgisinin içinden uçuş.
  * Her sahne yalnızca ekrandayken çizilir; ilerlemeyi (0..1) dışarıdan alır.
  */
 const monthsShort = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
@@ -166,128 +166,5 @@ export function createTunnel(canvas, S, cat, getP, onFrame) {
     });
     R.render(scene, cam);
     onFrame(Math.round(cur * (N - 1)));
-  });
-}
-
-/* =================================================================== PORTFÖY ŞEHRİ */
-export function createCity(canvas, S, getP, ui) {
-  const R = renderer(canvas);
-  R.shadowMap.enabled = innerWidth >= 760;
-  const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x0b0e0d, 60, 160);
-  const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 300);
-
-  scene.add(new THREE.HemisphereLight(0x9fc4ff, 0x0b0e0d, 0.9));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.4);
-  sun.position.set(18, 30, 12); sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 });
-  scene.add(sun);
-
-  // zemin: koyu cadde, ızgara ve iki semt (BIST / ABD)
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x0d1311, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const grid = new THREE.GridHelper(120, 40, 0x1c2a25, 0x141d1a); grid.position.y = 0.01; scene.add(grid);
-
-  // pencere dokusu
-  const winTex = (() => {
-    const c = document.createElement("canvas"); c.width = 64; c.height = 128;
-    const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, 64, 128);
-    for (let y = 6; y < 128; y += 14) for (let x = 6; x < 64; x += 14) {
-      const on = Math.random() > 0.28; g.fillStyle = on ? `rgba(255,255,255,${0.55 + Math.random() * 0.45})` : "rgba(255,255,255,.06)";
-      g.fillRect(x, y, 8, 9);
-    }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-  })();
-
-  const city = S.city || [];
-  const maxInv = Math.max(...city.map((c) => c.inv));
-  // iki semt: soldaki BIST, sağdaki ABD; her semtte ilk alınan merkeze yakın
-  const spots = { tr: [], us: [] };
-  const spiral = (n) => { const out = []; let x = 0, y = 0, dx = 0, dy = -1; for (let i = 0; i < n; i++) { out.push([x, y]); if (x === y || (x < 0 && x === -y) || (x > 0 && x === 1 - y)) [dx, dy] = [-dy, dx]; x += dx; y += dy; } return out; };
-  const sp = spiral(40);
-  const GAP = 4.2;
-  const blds = city.map((c, k) => {
-    const n = spots[c.m].length; spots[c.m].push(k);
-    const [gx, gz] = sp[n], cx = c.m === "us" ? 9 : -11;
-    const h = 0.8 + Math.sqrt(c.inv / maxInv) * 22, w = c.m === "us" ? 2.6 : 2.2;
-    const tone = c.moved ? new THREE.Color(0x6f8aa0) : c.pct >= 0 ? new THREE.Color(0x2fd39a).lerp(new THREE.Color(0x4aa3ff), clamp(1 - c.pct / 60)) : new THREE.Color(0xff5a5f);
-    const tex = winTex.clone(); tex.needsUpdate = true; tex.repeat.set(1, Math.max(1, h / 2.2));
-    const mat = new THREE.MeshStandardMaterial({ color: tone.clone().multiplyScalar(0.22), roughness: 0.5, metalness: 0.35, emissive: tone, emissiveMap: tex, emissiveIntensity: 1.3, transparent: true });
-    const geo = new THREE.BoxGeometry(w, 1, w); geo.translate(0, 0.5, 0);
-    const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = mesh.receiveShadow = true;
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: tone, transparent: true }));
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(w * 0.6, 0.25, w * 0.6), new THREE.MeshBasicMaterial({ color: tone }));
-    const g = new THREE.Group(); g.add(mesh, edges, roof);
-    g.position.set(cx + gx * GAP, 0, gz * GAP); scene.add(g);
-    const pctTxt = c.moved ? "başka kuruma taşındı" : `${c.pct >= 0 ? "+" : "−"}%${Math.abs(c.pct).toFixed(1).replace(".", ",")}`;
-    const lab = label([pctTxt, c.s], { color: "#f2f5f3", sub: "#" + tone.getHexString(), size: 1.7 });
-    lab.center.set(0.12, 0); scene.add(lab);
-    mesh.userData.k = k;
-    return { c, g, mesh, edges, roof, lab, h, tone, a: Date.parse(c.a), z: c.z ? Date.parse(c.z) : null, grow: 0, ghost: 0 };
-  });
-
-  // semt tabelaları
-  const sign = (txt, x) => { const s = label(["", txt], { color: "#3a4a44", size: 2 }); s.position.set(x, 0.2, 13); scene.add(s); };
-  sign("BIST", -16); sign("ABD", 4);
-
-  function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
-  }
-  resize(); addEventListener("resize", resize);
-
-  // fareyle döndürme ve binaya gelince bilgi
-  const user = { yaw: 0, tYaw: 0, drag: null };
-  canvas.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") user.drag = { x: e.clientX, yaw: user.tYaw }; });
-  addEventListener("pointerup", () => (user.drag = null));
-  const ray = new THREE.Raycaster(), m2 = new THREE.Vector2();
-  let hover = -1;
-  canvas.addEventListener("pointermove", (e) => {
-    if (user.drag) user.tYaw = user.drag.yaw + (e.clientX - user.drag.x) * 0.006;
-    const r = canvas.getBoundingClientRect();
-    m2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(m2, cam);
-    const hit = ray.intersectObjects(blds.filter((b) => b.grow > 0.05).map((b) => b.mesh))[0];
-    const k = hit ? hit.object.userData.k : -1;
-    if (k !== hover) { hover = k; ui.hover(k >= 0 ? city[k] : null); }
-    if (k >= 0) ui.move(e.clientX, e.clientY);
-  });
-  canvas.addEventListener("pointerleave", () => { hover = -1; ui.hover(null); });
-
-  const t0 = Date.parse(S.series.date[0]), t1 = Date.parse(S.series.date[S.series.date.length - 1]);
-  const DAY = 864e5;
-  let cur = 0;
-  const clock = new THREE.Timer();
-  loopWhenVisible(canvas, () => {
-    clock.update(); const t = clock.getElapsed();
-    const target = clamp((getP() - 0.04) / 0.86);
-    cur += (target - cur) * 0.12;
-    const now = t0 + cur * (t1 - t0);
-    let standing = 0, tallest = null;
-    blds.forEach((b) => {
-      const grow = clamp((now - b.a) / (50 * DAY));
-      const ghost = b.z ? clamp((now - b.z) / (25 * DAY)) : 0;
-      b.grow = grow; b.ghost = ghost;
-      const e = 1 - Math.pow(1 - grow, 3);
-      b.g.visible = grow > 0.001;
-      b.mesh.scale.y = Math.max(0.001, b.h * e); b.edges.scale.y = b.mesh.scale.y;
-      b.roof.position.y = b.mesh.scale.y + 0.12;
-      b.mesh.material.opacity = 1 - ghost * 0.88;
-      b.mesh.castShadow = ghost < 0.5;
-      b.mesh.material.emissiveIntensity = (1.2 - ghost * 1.05) * (0.85 + Math.sin(t * 2 + b.h) * 0.05);
-      b.edges.material.opacity = 1 - ghost * 0.6;
-      b.roof.visible = ghost < 0.5;
-      b.lab.position.set(b.g.position.x - 0.6, b.mesh.scale.y + 0.6, b.g.position.z);
-      b.lab.material.opacity = grow < 0.6 ? 0 : 1 - ghost * 0.65;
-      if (grow > 0.5 && ghost < 0.5) { standing++; if (!tallest || b.h > tallest.h) tallest = b; }
-    });
-    // kamera: şehrin etrafında yavaşça döner, şehir büyüdükçe yükselir
-    user.yaw += (user.tYaw - user.yaw) * 0.08;
-    const small = innerWidth / innerHeight < 1;
-    const ang = 0.35 + cur * Math.PI * 0.55 + user.yaw, rad = (small ? 78 : 58) - cur * 4, hgt = 20 + cur * 16;
-    cam.position.set(Math.sin(ang) * rad, hgt, Math.cos(ang) * rad);
-    cam.lookAt(0, 3 + cur * 6, 0);
-    R.render(scene, cam);
-    ui.frame(new Date(now).toISOString().slice(0, 10), standing, tallest ? tallest.c.s : null);
   });
 }
