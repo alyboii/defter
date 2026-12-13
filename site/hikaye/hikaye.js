@@ -67,20 +67,39 @@ async function loadGlobe(S, proxy) {
 }
 
 /* sahneye göre kamera: hangi bölüm ekranın ortasındaysa küre oraya göre konumlanır */
+let globeRef = { pick: () => -1 };
 function camera(film) {
   // dikey ekranda (telefon) küre üstte, yatayda sağda durur
   const tall = () => innerWidth / innerHeight < 1;
   const shots = {
     intro: () => (tall() ? { dist: 5.2, offX: 0, offY: 0.55, tint: "#338ced" } : { dist: 4.0, offX: 1.05, offY: 0, tint: "#338ced" }),
-    film: () => (tall() ? { dist: 5.0, offX: 0, offY: 0.62, tint: null } : { dist: 4.4, offX: 0.62, offY: 0.25, tint: null }),
+    film: () => (tall() ? { dist: 5.4, offX: 0, offY: 0.92, tint: null } : { dist: 4.4, offX: 0.62, offY: 0.25, tint: null }),
     karar: () => (tall() ? { dist: 4.2, offX: 0, offY: 1.0, tint: "#e76624" } : { dist: 3.5, offX: 0.95, offY: 0.05, tint: "#e76624" }),
     yaris: () => (tall() ? { dist: 6, offX: 0, offY: -2.1, tint: "#338ced" } : { dist: 5.5, offX: -2.1, offY: -1.65, tint: "#338ced" }),
     yil: () => ({ dist: 9, offX: 0, offY: 0, tint: "#d9960a" }),
     son: () => (tall() ? { dist: 3.2, offX: 0, offY: -1.7, tint: "#00a888" } : { dist: 2.7, offX: 0, offY: -1.5, tint: "#00a888" }),
   };
   const ids = Object.keys(shots).map((id) => document.getElementById(id)).filter(Boolean);
+  const tip = $("#pinTip"), evs = window.__evs || [];
+  let hov = -1;
+  addEventListener("mousemove", (ev) => {
+    const k = ["intro", "film", "son"].includes(scene) ? globeRef.pick(ev.clientX, ev.clientY) : -1;
+    if (k !== hov) {
+      hov = k; document.body.classList.toggle("pin-hover", k >= 0); tip.classList.toggle("on", k >= 0);
+      if (k >= 0) { const e = evs[k]; tip.style.setProperty("--c", cat(e.category)[1]); tip.innerHTML = `<small>${cat(e.category)[0]} · ${longDate(e.date)}</small>${e.event.replace(/\s*\([^)]*\)/g, "")}<em>Tıkla, o güne git</em>`; }
+    }
+    if (k >= 0) { tip.style.left = ev.clientX + "px"; tip.style.top = ev.clientY + "px"; }
+  });
+  const hideTip = () => { if (hov < 0) return; hov = -1; tip.classList.remove("on"); document.body.classList.remove("pin-hover"); };
+  addEventListener("scroll", hideTip, { passive: true });
+  addEventListener("click", (ev) => {
+    if (!["intro", "film", "son"].includes(scene)) return;
+    const k = globeRef.pick(ev.clientX, ev.clientY, true);
+    if (k >= 0 && film.jump) film.jump(k);
+  });
   let lastId = "";
   return (globe) => {
+    globeRef = globe;
     const mid = innerHeight / 2;
     const sec = ids.find((el) => { const r = el.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; }) || ids[0];
     const shot = shots[sec.id]();
@@ -125,6 +144,8 @@ function makeFilm(S, globe, photos) {
     </div>`;
   }).join("");
   const newsEls = [...document.querySelectorAll(".news-item")];
+  const flash = document.createElement("div"); flash.className = "flash"; sec.querySelector(".stage").prepend(flash);
+  let tradeAt = -1; // en son kuyruklu yıldızı fırlatılan gün
 
   // olay fotoğrafları (Wikimedia Commons): yalnızca o an ve sıradaki yüklenir
   const credit = $("#credit");
@@ -173,6 +194,11 @@ function makeFilm(S, globe, photos) {
 
   const hudDate = $("#hudDate"), hudVal = $("#hudVal"), hudSub = $("#hudSub"), hudAct = $("#hudAct");
   frame.refocus = () => globe.focus(lastFocus, lastPassed);
+  window.__evs = evs;
+  frame.jump = (k) => {
+    const tgt = Math.min(N - 1, evs[k].i + 2);
+    scrollTo({ top: sec.offsetTop + (sec.offsetHeight - innerHeight) * (tgt / (N - 1)) + 1, behavior: "smooth" });
+  };
   return frame;
   function frame() {
     const target = progress(sec) * (N - 1);
@@ -229,8 +255,15 @@ function makeFilm(S, globe, photos) {
       active = a;
       newsEls.forEach((el, k) => { el.classList.toggle("on", k === a); el.classList.toggle("past", a >= 0 && k < a); });
       showPhoto(a);
+      if (a >= 0 && scene === "film") { flash.style.setProperty("--c", cat(evs[a].category)[1]); flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go"); }
       tickEls.forEach((el) => el.classList.toggle("on", +el.dataset.k === a));
     }
+    // ileri oynarken bu güne kadarki işlemler küreden uçar (geri sararken uçmaz)
+    if (scene === "film" && i > tradeAt) {
+      const fresh = trades.filter((t) => t.i > tradeAt && t.i <= i);
+      if (i - tradeAt < 40) fresh.slice(-3).forEach((t) => globe.trade(t.side, t.m));
+    }
+    tradeAt = i;
     let passed = -1;
     evs.forEach((e, k) => { if (e.i <= i) passed = k; });
     if (passed !== lastPassed || a !== lastFocus) {
@@ -283,9 +316,20 @@ function makeRace(S) {
       const v = +el.dataset.v, t = ease(clamp((p - 0.05 - k * 0.02) / 0.75));
       el.style.setProperty("--w", (t * Math.max(0, v - base)) / (mx - base));
       el.querySelector(".vl").textContent = money(Math.round(v * t));
-      el.classList.toggle("win", t >= 0.999 && v === mx);
+      const win = t >= 0.999 && v === mx;
+      if (win && !el.classList.contains("win") && !reduce) confetti(el.querySelector(".runner"));
+      el.classList.toggle("win", win);
     });
   };
+}
+
+function confetti(from) {
+  const box = $("#confetti"), r = from.getBoundingClientRect(), cols = ["#338ced", "#00a888", "#d9960a", "#eb6263", "#b48cf2", "#f2f5f3"];
+  box.innerHTML = Array.from({ length: 70 }, () => {
+    const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 320;
+    return `<i style="--x:${r.left + r.width / 2}px;--y:${r.top + r.height / 2}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d * 0.7 + 220}px;--r:${Math.random() * 900 - 450}deg;--t:${1.2 + Math.random() * 1.2}s;--c:${cols[(Math.random() * cols.length) | 0]}"></i>`;
+  }).join("");
+  setTimeout(() => (box.innerHTML = ""), 2600);
 }
 
 /* ---------- 5. geçen yıl, 6. kapanış */

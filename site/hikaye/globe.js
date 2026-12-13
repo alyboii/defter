@@ -147,6 +147,102 @@ export async function createGlobe(canvas, events) {
     return { g, ring, arc, curve, runners, beam, tip, shown: 0, focus: 0 };
   });
 
+  // --- işlem kuyruklu yıldızları: ABD alım/satımı İstanbul'dan New York'a uçar, BIST işlemi İstanbul'da parlar
+  const NYC = [40.71, -74.0], Z = new THREE.Vector3(0, 0, 1);
+  const comets = [];
+  const tradeCurve = (from, to) => {
+    const a = dir(...from, R * 1.01), b = dir(...to, R * 1.01);
+    const mid = a.clone().add(b).multiplyScalar(0.5).normalize().multiplyScalar(R * (1 + Math.max(0.25, a.distanceTo(b) * 0.5)));
+    return new THREE.QuadraticBezierCurve3(a, mid, b);
+  };
+  const usCurve = tradeCurve(HOME, NYC), usBack = tradeCurve(NYC, HOME);
+  function launch(side, market) {
+    const color = new THREE.Color(side === "buy" ? 0x5aa8ff : 0xff8a3d);
+    const trail = Array.from({ length: 14 }, (_, j) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      sp.scale.setScalar(0.07 * (1 - j / 16)); globe.add(sp); return sp;
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.02, 0.028, 48),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const end = market === "us" ? (side === "buy" ? NYC : HOME) : HOME;
+    ring.position.copy(dir(...end, R * 1.004)); ring.quaternion.setFromUnitVectors(Z, ring.position.clone().normalize()); globe.add(ring);
+    comets.push({ curve: market === "us" ? (side === "buy" ? usCurve : usBack) : null, trail, ring, t: 0, life: market === "us" ? 1.7 : 1.1 });
+    if (comets.length > 10) kill(comets.shift());
+  }
+  function kill(c) {
+    c.trail.forEach((sp) => { globe.remove(sp); sp.material.dispose(); });
+    globe.remove(c.ring); c.ring.geometry.dispose(); c.ring.material.dispose();
+  }
+  const homeV = dir(...HOME, R * 1.01), upV = homeV.clone().normalize();
+  function stepComets(dt) {
+    for (let n = comets.length - 1; n >= 0; n--) {
+      const c = comets[n]; c.t += dt / c.life;
+      if (c.t >= 1.35) { kill(c); comets.splice(n, 1); continue; }
+      c.trail.forEach((sp, j) => {
+        const u = Math.min(1, c.t - j * 0.018);
+        if (u < 0 || c.t > 1) { sp.material.opacity = Math.max(0, sp.material.opacity - dt * 3); return; }
+        if (c.curve) sp.position.copy(c.curve.getPoint(u));
+        else sp.position.copy(homeV).addScaledVector(upV, Math.sin(u * Math.PI) * 0.35);
+        sp.material.opacity = 1 - j / 14;
+      });
+      const hit = Math.max(0, (c.t - 0.95) / 0.4);
+      c.ring.material.opacity = hit > 0 && hit < 1 ? (1 - hit) : 0;
+      c.ring.scale.setScalar(1 + hit * 5);
+    }
+  }
+
+  // --- olay şok dalgası: odak yeni bir olaya geçince yüzeyde büyük bir halka yayılır
+  const waves = [];
+  function shock(e) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.065, 64),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(e.color), transparent: true, opacity: 1, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.copy(dir(e.lat, e.lon, R * 1.006)); m.quaternion.setFromUnitVectors(Z, m.position.clone().normalize()); globe.add(m);
+    waves.push({ m, t: 0 });
+  }
+  function stepWaves(dt) {
+    for (let n = waves.length - 1; n >= 0; n--) {
+      const w = waves[n]; w.t += dt / 1.6;
+      if (w.t >= 1) { globe.remove(w.m); w.m.geometry.dispose(); w.m.material.dispose(); waves.splice(n, 1); continue; }
+      w.m.scale.setScalar(1 + w.t * 9); w.m.material.opacity = (1 - w.t) ** 1.5;
+    }
+  }
+
+  // --- etkileşim: fareyle sürükleyip döndürme, imleçle hafif eğilme
+  const user = { yaw: 0, pitch: 0, tYaw: 0, tPitch: 0, px: 0, py: 0, drag: null, idle: 0 };
+  const isUI = (el) => el.closest && el.closest("a,button,input,.lanes,.year-rows");
+  addEventListener("pointerdown", (ev) => {
+    if (ev.pointerType !== "mouse" || ev.button !== 0 || isUI(ev.target)) return;
+    user.drag = { x: ev.clientX, y: ev.clientY, yaw: user.tYaw, pitch: user.tPitch, moved: 0 };
+  });
+  addEventListener("pointermove", (ev) => {
+    user.px = (ev.clientX / innerWidth - 0.5) * 2; user.py = (ev.clientY / innerHeight - 0.5) * 2;
+    if (!user.drag) return;
+    const dx = ev.clientX - user.drag.x, dy = ev.clientY - user.drag.y;
+    user.drag.moved = Math.max(user.drag.moved, Math.abs(dx) + Math.abs(dy));
+    user.tYaw = user.drag.yaw + dx * 0.006; user.tPitch = THREE.MathUtils.clamp(user.drag.pitch + dy * 0.004, -0.9, 0.9);
+    user.idle = 0;
+    document.body.classList.toggle("grabbing", user.drag.moved > 4);
+  });
+  addEventListener("pointerup", () => { user.lastMoved = user.drag ? user.drag.moved : 0; user.drag = null; document.body.classList.remove("grabbing"); });
+
+  // --- ekrandaki pinleri bulma (tıklama ve üstüne gelme için)
+  const tmp = new THREE.Vector3(), camDir = new THREE.Vector3();
+  function pickAt(x, y) {
+    let best = -1, bd = 22 * 22;
+    pins.forEach((p, i) => {
+      if (!p.g.visible || p.shown < 0.5) return;
+      p.tip.getWorldPosition(tmp);
+      const n = p.g.getWorldPosition(new THREE.Vector3()).sub(world.position).normalize();
+      camDir.copy(camera.position).sub(tmp).normalize();
+      if (n.dot(camDir) < 0.15) return; // kürenin arkasında
+      tmp.project(camera);
+      const sx = (tmp.x + 1) / 2 * innerWidth, sy = (1 - tmp.y) / 2 * innerHeight;
+      const d = (sx - x) ** 2 + (sy - y) ** 2;
+      if (d < bd) { bd = d; best = i; }
+    });
+    return best;
+  }
+
   // --- durum
   const st = { lat: HOME[0], lon: HOME[1], dist: 4.2, offX: 0.9, offY: 0, passed: -1, active: -1, spin: 0, tint: new THREE.Color(0x338ced) };
   const cur = { rx: 0, ry: 0, dist: 4.2, offX: 0.9, offY: 0 };
@@ -163,7 +259,11 @@ export async function createGlobe(canvas, events) {
     const tx = THREE.MathUtils.degToRad(st.lat), ty = -THREE.MathUtils.degToRad(st.lon) + (st.active === -1 ? st.spin : 0);
     cur.rx += (tx - cur.rx) * k;
     cur.ry = cur.ry + (shortAngle(cur.ry, ty) - cur.ry) * k;
-    globe.rotation.set(cur.rx, cur.ry, 0);
+    user.idle += dt;
+    if (!user.drag && user.idle > 3) { user.tYaw *= 1 - Math.min(1, dt * 0.8); user.tPitch *= 1 - Math.min(1, dt * 0.8); }
+    user.yaw += (user.tYaw - user.yaw) * k; user.pitch += (user.tPitch - user.pitch) * k;
+    globe.rotation.set(cur.rx + user.pitch + user.py * 0.06, cur.ry + user.yaw + user.px * 0.1, 0);
+    stepComets(dt); stepWaves(dt);
     cur.dist += (st.dist - cur.dist) * k; cur.offX += (st.offX - cur.offX) * k; cur.offY += (st.offY - cur.offY) * k;
     camera.position.z = cur.dist; world.position.set(cur.offX, cur.offY, 0);
     atmo.material.uniforms.uColor.value.lerp(st.tint, k * 0.5);
@@ -188,10 +288,15 @@ export async function createGlobe(canvas, events) {
   return {
     /** Odak: bir olay (index) ya da -1 ile İstanbul. */
     focus(active, passed) {
+      if (active >= 0 && active !== st.active && events[active]) shock(events[active]);
       st.passed = passed; st.active = active;
       const e = events[active];
       [st.lat, st.lon] = e ? [e.lat, e.lon] : HOME;
     },
+    /** Bir işlem: kuyruklu yıldız fırlat. */
+    trade(side, market) { launch(side, market); },
+    /** Ekran noktasındaki görünür pin (yoksa -1); sürükleme sonrası tıklamaları sayma. */
+    pick(x, y, click) { return (click && user.lastMoved > 4) || (user.drag && user.drag.moved > 4) ? -1 : pickAt(x, y); },
     /** Olay dışı bir yere bak (null: İstanbul'a dön, yavaşça dön). */
     look(lat, lon) {
       st.active = lat == null ? -1 : -2;

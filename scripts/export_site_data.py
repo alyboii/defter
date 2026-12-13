@@ -285,7 +285,7 @@ def main():
                                    events=ev, wrapped=wrapped, holdings=holdings, realized=realized,
                                    insights=insights, notes=notes,
                                    timeline=dict(year=y, items=tl),
-                                   trades=[dict(d=t.datetime.strftime("%Y-%m-%d"), s=t.symbol, side=t.side)
+                                   trades=[dict(d=t.datetime.strftime("%Y-%m-%d"), s=t.symbol, side=t.side, m="us" if t.market != "BIST" else "tr")
                                            for t in fills.sort_values("datetime").itertuples()]),
                               ensure_ascii=False, separators=(",", ":")))
     print(f"-> {OUT} ({OUT.stat().st_size / 1024:.0f} KB)")
