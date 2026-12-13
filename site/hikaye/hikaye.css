@@ -72,6 +72,15 @@ main { position: relative; z-index: 1; }
 /* ---------- 2. film */
 .film { --span: 1000vh; }
 .film .stage { display: grid; }
+.photos { position: absolute; inset: 0; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 38%, transparent 74%), linear-gradient(180deg, #000 55%, transparent 90%);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, #000 0%, #000 38%, transparent 74%), linear-gradient(180deg, #000 55%, transparent 90%); mask-composite: intersect; }
+.ph { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transform: scale(1.12); filter: saturate(.9) brightness(.62) contrast(1.05);
+  transition: opacity 1.1s var(--ease), transform 9s linear; }
+.ph.on { opacity: 1; transform: scale(1); }
+.credit { position: absolute; left: 5vw; bottom: 54px; z-index: 4; font: 500 11px var(--f-ui); color: var(--text-3); text-decoration: none; opacity: 0; transition: opacity .6s;
+  max-width: 46ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.credit.on { opacity: .85; } .credit:hover { color: var(--text-2); }
 .news { position: absolute; inset: 0; display: grid; align-items: center; padding: 10vh 5vw 26vh; pointer-events: none; }
 .news-item { grid-area: 1 / 1; width: 100%; opacity: 0; transform: translateY(30px) scale(.98); transition: opacity .7s var(--ease), transform 1s var(--ease); }
 .news-item.on { opacity: 1; transform: none; }
@@ -165,13 +174,16 @@ main { position: relative; z-index: 1; }
 
 /* ---------- mobil */
 @media (max-width: 760px) {
+  .photos { -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 52%, transparent 78%); mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 52%, transparent 78%); }
+  .ph { filter: saturate(.9) brightness(.5); }
+  .credit { left: 16px; right: 16px; bottom: 46px; max-width: none; font-size: 10px; }
   .top { padding: 12px 14px; }
   .top .ghost { display: none; }
   .hud { left: 6vw; right: 6vw; top: 9vh; justify-items: start; text-align: left; }
   .hud-act { justify-content: flex-start; }
   .news { padding: 34vh 6vw 30vh; align-items: start; }
   .news-h { font-size: clamp(28px, 8vw, 44px); }
-  .chart { height: 34vh; bottom: 10vh; }
+  .chart { height: 34vh; bottom: 13vh; }
   .race .stage { grid-template-columns: 1fr; align-content: center; gap: 28px; }
   .year-grid { grid-template-columns: 1fr; }
   .pb { grid-template-columns: 104px 1fr 70px; font-size: 13px; }

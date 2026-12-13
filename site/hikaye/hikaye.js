@@ -35,8 +35,9 @@ function progress(el) {
 async function boot() {
   const S = await (await fetch("../data/site.json", { cache: "no-cache" })).json();
   intro(S);
+  const photos = await fetch("../data/photos.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   const globe = { focus() {}, frame() {}, look() {} };
-  const film = makeFilm(S, globe), peak = makePeak(S), race = makeRace(S);
+  const film = makeFilm(S, globe, photos), peak = makePeak(S), race = makeRace(S);
   year(S); ending(S); player();
   loadGlobe(S, globe);
   const cam = camera(film);
@@ -104,7 +105,7 @@ function intro(S) {
 }
 
 /* ---------- 2. film */
-function makeFilm(S, globe) {
+function makeFilm(S, globe, photos) {
   const sec = $("#film"), svg = $("#chart");
   const D = S.series.date, V = S.series.value.map((v) => v || 0), I = S.series.invested.map((v) => v || 0);
   const N = D.length;
@@ -124,6 +125,20 @@ function makeFilm(S, globe) {
     </div>`;
   }).join("");
   const newsEls = [...document.querySelectorAll(".news-item")];
+
+  // olay fotoğrafları (Wikimedia Commons): yalnızca o an ve sıradaki yüklenir
+  const credit = $("#credit");
+  $("#photos").innerHTML = evs.map((e) => `<div class="ph" data-d="${e.date}"></div>`).join("");
+  const phEls = [...document.querySelectorAll(".ph")];
+  const load = (k) => { const el = phEls[k], p = el && photos[el.dataset.d]; if (p && !el.style.backgroundImage) el.style.backgroundImage = `url("${p.src}")`; };
+  const showPhoto = (a) => {
+    load(a); load(a + 1);
+    phEls.forEach((el, k) => el.classList.toggle("on", k === a && !!photos[el.dataset.d]));
+    const p = a >= 0 && photos[evs[a].date];
+    credit.classList.toggle("on", !!p);
+    if (p) { credit.href = p.page; credit.textContent = `Fotoğraf: ${p.artist} · ${p.license} · Wikimedia Commons`; credit.title = p.title; }
+  };
+  load(0);
 
   // kayan bant
   const tick = evs.map((e, k) => `<span data-k="${k}"><b style="--c:${cat(e.category)[1]}">${e.date.slice(5).split("-").reverse().join(".")}.${e.date.slice(2, 4)}</b>${e.event.split(/[(;:]/)[0].trim()}</span>`).join("");
@@ -213,6 +228,7 @@ function makeFilm(S, globe) {
     if (a !== active) {
       active = a;
       newsEls.forEach((el, k) => { el.classList.toggle("on", k === a); el.classList.toggle("past", a >= 0 && k < a); });
+      showPhoto(a);
       tickEls.forEach((el) => el.classList.toggle("on", +el.dataset.k === a));
     }
     let passed = -1;
