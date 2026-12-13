@@ -72,6 +72,24 @@
     </div>
   </section>
 
+  <!-- 2b. ZAMAN TÜNELİ -->
+  <section class="act tunnel" id="tunel" aria-label="Portföy çizgimin içinden 3D uçuş">
+    <div class="stage">
+      <canvas class="c3d" id="tunnelCv" aria-hidden="true"></canvas>
+      <div class="s3-head">
+        <p class="kick">Zaman tüneli</p>
+        <h2 class="h2">Şimdi bir de<br>içinden geç.</h2>
+        <p class="lede">Portföy çizgim 3D bir yola dönüştü. Kârdayken mavi, zarardayken kırmızı; her halka bir dünya olayı. Kaydırdıkça uçuyorsun.</p>
+      </div>
+      <div class="s3-hud">
+        <div class="hud-date num" id="tnDate"></div>
+        <div class="hud-val num" id="tnVal"></div>
+        <div class="hud-sub" id="tnSub"></div>
+      </div>
+      <div class="s3-fallback" hidden>Bu sahne için tarayıcının 3D desteği gerekiyor.</div>
+    </div>
+  </section>
+
   <!-- 3. ZİRVE: 14 EKİM -->
   <section class="act peak" id="karar" aria-label="Yılın en büyük kararı">
     <div class="stage">
@@ -82,6 +100,25 @@
         <div class="num" id="peakNum">₺0</div>
         <p id="peakTxt"></p>
       </div>
+    </div>
+  </section>
+
+  <!-- 3b. PORTFÖY ŞEHRİ -->
+  <section class="act city" id="sehir" aria-label="Portföy şehrim: her hisse bir bina">
+    <div class="stage">
+      <canvas class="c3d" id="cityCv" aria-hidden="true"></canvas>
+      <div class="s3-head">
+        <p class="kick">Portföy şehrim</p>
+        <h2 class="h2">Her hisse<br>bir bina.</h2>
+        <p class="lede">Yükseklik o hisseye yatırdığım para, renk kâr ya da zarar. Sattıklarım hayalete dönüşüyor. Kaydırdıkça şehir büyüyor; fareyle döndürüp binaların üstüne gelebilirsin.</p>
+      </div>
+      <div class="s3-hud">
+        <div class="hud-date num" id="ctDate"></div>
+        <div class="hud-val num" id="ctCount"></div>
+        <div class="hud-sub" id="ctSub"></div>
+      </div>
+      <div class="city-legend" aria-hidden="true"><span><i style="--c:#2fd39a"></i>Kârda</span><span><i style="--c:#ff5a5f"></i>Zararda</span><span><i style="--c:#6f8aa0"></i>Taşındı</span><span><i class="g"></i>Satıldı</span></div>
+      <div class="pin-tip city-tip" id="cityTip" aria-hidden="true"></div>
     </div>
   </section>
 

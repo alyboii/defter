@@ -40,6 +40,7 @@ async function boot() {
   const film = makeFilm(S, globe, photos), peak = makePeak(S), race = makeRace(S);
   year(S); ending(S); player();
   loadGlobe(S, globe);
+  load3d(S);
   const cam = camera(film);
 
   const bar = $("#pageBar");
@@ -66,6 +67,50 @@ async function loadGlobe(S, proxy) {
   }
 }
 
+/* ---------- zaman tüneli ve portföy şehri: yaklaşınca yüklenir */
+function load3d(S) {
+  const go = async () => {
+    try {
+      await document.fonts.ready;
+      const { createTunnel, createCity } = await import("./scenes3d.js");
+      const D = S.series.date, V = S.series.value, I = S.series.invested;
+      const tn = $("#tunel"), tDate = $("#tnDate"), tVal = $("#tnVal"), tSub = $("#tnSub");
+      let lastI = -1;
+      createTunnel($("#tunnelCv"), S, cat, () => progress(tn), (i) => {
+        if (i === lastI) return; lastI = i;
+        tDate.textContent = longDate(D[i]);
+        const v = V[i] || 0, inv = I[i] || 0;
+        tVal.textContent = v < 50 ? "Portföy boştu" : money(v);
+        tVal.classList.toggle("empty", v < 50);
+        const pnl = inv > 0 ? (v / inv - 1) * 100 : 0;
+        tSub.innerHTML = inv > 0 && v >= 50 ? `<span style="color:var(--${pnl >= 0 ? "good" : "bad"})">${sgn(pnl)}</span> yatırdığıma göre` : "";
+      });
+      const ct = $("#sehir"), tip = $("#cityTip");
+      createCity($("#cityCv"), S, () => progress(ct), {
+        frame(iso, n, top) {
+          $("#ctDate").textContent = longDate(iso);
+          $("#ctCount").textContent = `${n} bina ayakta`;
+          $("#ctSub").textContent = top ? `En yüksek kule: ${top}` : "";
+        },
+        hover(c) {
+          tip.classList.toggle("on", !!c);
+          if (!c) return;
+          const color = c.moved ? "#6f8aa0" : c.pct >= 0 ? "#2fd39a" : "#ff5a5f";
+          const state = c.moved ? `${longDate(c.z)} tarihinde başka kuruma taşındı` : c.z ? `${longDate(c.z)} tarihinde sattım · ${sgn(c.pct)}` : `Hâlâ elimde · ${sgn(c.pct)}`;
+          tip.style.setProperty("--c", color);
+          tip.innerHTML = `<small>${c.m === "us" ? "ABD" : "BIST"} · ${c.n} işlem</small>${c.s} · ${money(c.inv)} yatırdım<em>İlk alım ${longDate(c.a)}. ${state}</em>`;
+        },
+        move(x, y) { tip.style.left = x + "px"; tip.style.top = y + "px"; },
+      });
+    } catch (err) {
+      console.warn("3D sahneler yüklenemedi:", err);
+      document.querySelectorAll(".s3-fallback").forEach((el) => (el.hidden = false));
+    }
+  };
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); go(); } }, { rootMargin: "1200px 0px" });
+  ["#tunel", "#sehir"].forEach((q) => io.observe($(q)));
+}
+
 /* sahneye göre kamera: hangi bölüm ekranın ortasındaysa küre oraya göre konumlanır */
 let globeRef = { pick: () => -1 };
 function camera(film) {
@@ -77,6 +122,8 @@ function camera(film) {
     karar: () => (tall() ? { dist: 4.2, offX: 0, offY: 1.0, tint: "#e76624" } : { dist: 3.5, offX: 0.95, offY: 0.05, tint: "#e76624" }),
     yaris: () => (tall() ? { dist: 6, offX: 0, offY: -2.1, tint: "#338ced" } : { dist: 5.5, offX: -2.1, offY: -1.65, tint: "#338ced" }),
     yil: () => ({ dist: 9, offX: 0, offY: 0, tint: "#d9960a" }),
+    tunel: () => ({ dist: 30, offX: 0, offY: 0, tint: null }),
+    sehir: () => ({ dist: 30, offX: 0, offY: 0, tint: null }),
     son: () => (tall() ? { dist: 3.2, offX: 0, offY: -1.7, tint: "#00a888" } : { dist: 2.7, offX: 0, offY: -1.5, tint: "#00a888" }),
   };
   const ids = Object.keys(shots).map((id) => document.getElementById(id)).filter(Boolean);
