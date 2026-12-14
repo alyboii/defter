@@ -17,9 +17,33 @@ OUT = ROOT / "site" / "data" / "site.json"
 BENCH_START = "2025-06-26"
 WRAPPED_YEAR = 2026
 
+# TÜİK TÜFE: yılbaşından ilgili aya kümülatif artış (%), yıl içindeki son açıklanan ay.
+# 2025: Aralık 2025 yıllık %30,89 (5 Oca 2026). 2026: Kasım 2026'da yılbaşından beri %28,94 (3 Ara 2026).
+CPI_TR = {2025: dict(pct=30.89, through="Aralık 2025"), 2026: dict(pct=28.94, through="Kasım 2026")}
+
 
 def r(x, n=2):
     return None if x is None or (isinstance(x, float) and np.isnan(x)) else round(float(x), n)
+
+
+def build_real(daily: pd.DataFrame) -> list[dict]:
+    """Yıl yıl: TL getirisi, dolar bazında getiri, kur değişimi, enflasyon ve enflasyondan arındırılmış getiri."""
+    act = daily[daily.total_try > 50]
+    fx_prev = daily.usdtry.shift(1)
+    out = []
+    for y, cpi in CPI_TR.items():
+        yr = act.loc[str(y)]
+        if yr.empty:
+            continue
+        r = yr.daily_return.fillna(0)
+        r_usd = (1 + r) * (fx_prev.loc[yr.index] / yr.usdtry) - 1
+        t, u = (1 + r).prod() - 1, (1 + r_usd).prod() - 1
+        out.append(dict(year=y, until=yr.index[-1].strftime("%Y-%m-%d"),
+                        try_pct=round(t * 100, 1), usd_pct=round(u * 100, 1),
+                        fx_pct=round((yr.usdtry.iloc[-1] / fx_prev.loc[yr.index[0]] - 1) * 100, 1),
+                        cpi_pct=cpi["pct"], cpi_through=cpi["through"],
+                        real_pct=round(((1 + t) / (1 + cpi["pct"] / 100) - 1) * 100, 1)))
+    return out
 
 
 def build_insights(daily, fx, fills, fifo):
@@ -194,6 +218,7 @@ def main():
 
     # --- içgörüler
     insights = build_insights(daily, fx, fills, fifo)
+    insights["real"] = build_real(daily)
     notes = build_notes(fx, fills)
     act = daily[daily.total_try > 50]
     yr = act.loc[str(y)]

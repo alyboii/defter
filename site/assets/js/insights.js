@@ -71,11 +71,38 @@ export function init(S) {
     $("#heatLegend").innerHTML = `<span>Kayıp</span><span class="ramp">${ramp}</span><span>Kazanç</span>`;
   }
 
-  // 4) dolar bazında
+  // 4) gerçek getiri: enflasyondan ve kurdan arındırılmış
   {
-    const u = I.usd;
-    $("#usdVs").innerHTML = `<div><b class="pos num">${sgn(sum.pnl_pct)}</b><span>TL ile</span></div><div><b class="num ${u.pct >= 0 ? "pos" : "neg"}">${sgn(u.pct)}</b><span>dolar ile</span></div>`;
-    $("#usdText").innerHTML = `Dolarla bakınca ${money(u.invested, "USD")} koydum, ${money(u.value, "USD")} oldu. TL'deki kârın büyük kısmı kurdan geliyor. Kendimi kandırmamak için ikisine birden bakıyorum.`;
+    const R = I.real, byY = new Map(R.map((r) => [r.year, r]));
+    const ayAdi = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+    const show = (y) => {
+      const r = byY.get(y), prev = byY.get(y - 1);
+      const big = $("#realBig");
+      big.textContent = sgn(r.real_pct);
+      big.className = `big-stat num ${r.real_pct >= 0 ? "pos" : "neg"}`;
+      $("#realCap").textContent = `${y}, enflasyondan sonra kalan`;
+      const rows = [
+        ["TL getirim", r.try_pct, "var(--series-1)"],
+        ["Enflasyon (TÜFE)", r.cpi_pct, "var(--bad)"],
+        ["Dolar kuru", r.fx_pct, "var(--bench)"],
+        ["Dolar bazında getirim", r.usd_pct, "#8fc2f7"],
+      ];
+      const mx = Math.max(...rows.map((x) => Math.abs(x[1])));
+      $("#realBars").innerHTML = rows.map(([l, v, c]) => `<div class="${v < 0 ? "neg-bar" : ""}"><span>${l}</span><b class="num">${sgn(v)}</b>
+        <em><i style="--w:${Math.max(2, Math.abs(v) / mx * 100)}%;--c:${c}"></i></em></div>`).join("");
+      const beat = r.real_pct >= 0;
+      let t = beat
+        ? `TL'de ${sgn(r.try_pct)} kazandım, fiyatlar da ${sgn(r.cpi_pct)} arttı. Enflasyonu ${r.real_pct < 5 ? "kıl payı" : "rahatça"} geçtim.`
+        : `TL'de ${sgn(r.try_pct)} kazandım ama fiyatlar ${sgn(r.cpi_pct)} arttı. Gerçekte alım gücüm azaldı.`;
+      if (prev) t += ` ${prev.year}'te bu rakam ${sgn(prev.real_pct)} idi.`;
+      $("#realText").textContent = t;
+      const [yy, mm, dd] = r.until.split("-").map(Number);
+      $("#realFoot").textContent = `Enflasyon: TÜİK TÜFE, yılbaşından ${r.cpi_through} verisine kadar. Getiri zaman ağırlıklı, ${dd} ${ayAdi[mm - 1]} ${yy} itibarıyla.`;
+      document.querySelectorAll("#realYears button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.y === y));
+    };
+    $("#realYears").innerHTML = R.map((r) => `<button type="button" data-y="${r.year}">${r.year}</button>`).join("");
+    $("#realYears").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) show(+b.dataset.y); });
+    show(R[R.length - 1].year);
   }
 
   // 5) düşüş (sualtı grafiği)

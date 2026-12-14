@@ -46,6 +46,7 @@ data/raw/*.pdf ─► scripts/parse_statements.py ─► data/processed/*.csv + 
 - **Getiri:** Zaman ağırlıklı getiri (TWR). Para giriş-çıkışları getiriyi şişirmesin diye ayıklanır.
 - **Kâr/zarar:** FIFO, komisyonlar dahil.
 - **Olay çalışması:** Her olay için olaydan 5 işlem günü öncesinden 10 işlem günü sonrasına değişim. Olay listesi `data/reference/events.csv`.
+- **Gerçek getiri:** Yıllık TWR, TÜİK TÜFE'nin yılbaşından son açıklanan aya kümülatif artışıyla arındırıldı: (1 + getiri) / (1 + enflasyon) − 1. Dolar bazında getiri, günlük getirinin USD/TRY değişimiyle düzeltilmesiyle hesaplandı. Enflasyon rakamları `scripts/export_site_data.py` içinde (`CPI_TR`).
 - **"Aynı parayla" karşılaştırması:** Her nakit girişi aynı gün, aynı tutarla endekse yatırılmış gibi simüle edildi.
 
 ## Çalıştırma

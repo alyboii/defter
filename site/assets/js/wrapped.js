@@ -19,6 +19,11 @@ export function init(S) {
     for (let k = 0; k < W.orders; k++) h += `<i class="${k < W.trades ? "" : "off"}" style="--k:${k}"></i>`;
     return `<div class="dots">${h}</div><div class="legend-ink"><span><i></i>gerçekleşen</span><span><i class="off"></i>iptal ya da süresi dolan</span></div>`;
   };
+  const RL = (S.insights.real || []).find((r) => r.year === W.year), RP = (S.insights.real || []).find((r) => r.year === W.year - 1);
+  const vizReal = () => `<div class="race">
+      <div><span>TL getirim, ${sgn(RL.try_pct)}</span><i class="bar me" style="width:100%"></i></div>
+      <div><span>Enflasyon, ${sgn(RL.cpi_pct)}</span><i class="bar them" style="width:${RL.cpi_pct / RL.try_pct * 100}%"></i></div>
+    </div>`;
   const vizRace = () => `<div class="race">
       <div><span>Ali, ${sgn(W.ytd)}</span><i class="bar me" style="width:100%"></i></div>
       <div><span>S&amp;P 500, ${sgn(W.sp_ytd)}</span><i class="bar them" style="width:${W.sp_ytd / W.ytd * 100}%"></i></div>
@@ -84,6 +89,8 @@ export function init(S) {
       body: `<b>${W.top_symbol_trades} işlem</b>, ${money(W.top_symbol_volume)} hacim. Uzaya hiç bu kadar yakın olmamıştın.`, viz: art.rocket },
     { c: "var(--w-aqua)", title: "Yılın getirisi", top: "Yılın getirisi", to: W.ytd, dec: 1, pre: "+%", size: 92, huge: sgn(W.ytd),
       body: `Aynı dönemde S&amp;P 500, TL bazında ${sgn(W.sp_ytd)} getirdi. Endeksi <b>${fmt(beat, 1)} puan</b> geçtin.`, viz: vizRace() },
+    ...(RL ? [{ c: "var(--w-orange)", title: "Gerçek getirin", top: "Enflasyondan sonra", to: Math.abs(RL.real_pct), dec: 1, pre: RL.real_pct >= 0 ? "+%" : "−%", size: 92, huge: sgn(RL.real_pct),
+      body: `Fiyatlar ${sgn(RL.cpi_pct)} arttı; senin TL getirinden arta kalan bu. Dolar bazında <b>${sgn(RL.usd_pct)}</b>.${RP ? ` ${RP.year}'te <b>${sgn(RP.real_pct)}</b> idi.` : ""}`, viz: vizReal() }] : []),
     { c: "var(--w-yellow)", title: "En iyi ayın", top: "En iyi ayın", huge: monthsLong[W.best_month.m - 1], size: 84,
       body: `<b>${sgn(W.best_month.pct)}</b> ile yılın zirvesi. ${monthsLong[W.worst_month.m - 1]}'daki ${sgn(W.worst_month.pct)}'yi saymazsak, dümdüz bir tırmanış.`, viz: vizMonths() },
     { c: "var(--w-blue)", title: "Dolar maliyetin", top: "Ortalama dolar alış kurun", to: W.avg_rate_all, dec: 2, huge: fmt(W.avg_rate_all, 2), size: 96,
