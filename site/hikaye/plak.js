@@ -1,7 +1,7 @@
 /**
  * Yılın plağı: bir yatırım yılını tek bir dairesel esere çevirir.
  * Yalnızca işlem listesi ve günlük portföy değeri ister; bu yüzden herhangi bir kullanıcının
- * verisiyle aynı şekilde çalışır. Daire bir yıl: tepe 1 Ocak, saat yönünde 31 Aralık.
+ * verisine aynı şekilde uygulanabilir. Daire bir yıl: tepe 1 Ocak, saat yönünde 31 Aralık.
  *  - iç halka (dalga): her gün bir çizgi; yükselen gün dışa yeşil, düşen gün içe kırmızı
  *  - dış halka: her işlem bir iğne; alım dışa, satış içe; uzunluk tutar, renk hisse
  *  - en dış: dünya olayları
@@ -32,7 +32,6 @@ export function buildModel(S, year, cat) {
 }
 
 const pctTxt = (v) => (v == null ? "—" : `${v >= 0 ? "+" : "−"}%${Math.abs(v).toFixed(1).replace(".", ",")}`);
-const tlTxt = (v) => `${v >= 0 ? "+" : "−"}₺${Math.round(Math.abs(v)).toLocaleString("tr-TR")}`;
 
 function finish(M) {
   const bySym = new Map();
@@ -41,28 +40,6 @@ function finish(M) {
   M.color = new Map(M.syms.map(([s], i) => [s, `hsl(${(212 + i * 137.508) % 360} 78% ${i ? 64 : 62}%)`]));
   M.maxA = Math.max(1, ...M.trades.map((t) => t.a || 0));
   return M;
-}
-
-/** Yüklenen ekstrelerden plak: iğneler işlemler, iç dalga para girişi/çıkışı, ortada satışlardaki getiri.
- *  Günlük fiyat gerektirmez; bu yüzden herkesin ekstresiyle tarayıcıda çalışır. */
-export function buildUserModel(C, year, allEvents, cat) {
-  const y0 = Date.UTC(year, 0, 1), span = Date.UTC(year + 1, 0, 1) - y0;
-  const frac = (iso) => (Date.parse(iso) - y0) / span;
-  const inYear = (x) => x.d.startsWith(String(year));
-  const trades = C.trades.filter(inYear).map((t) => ({ ...t, f: frac(t.d) + 0.5 / 365 }));
-  const flows = new Map();
-  C.cash.filter(inYear).forEach((c) => flows.set(c.d, (flows.get(c.d) || 0) + c.a));
-  const maxF = Math.max(1, ...[...flows.values()].map(Math.abs));
-  const days = [...flows.entries()].map(([d, a]) => ({ f: frac(d), r: Math.sign(a) * 0.12 * Math.sqrt(Math.abs(a) / maxF) }));
-  const sm = C.summary(String(year));
-  const center = sm.pct != null
-    ? { big: pctTxt(sm.pct), sub: `satışlarımda · ${tlTxt(sm.pnl)}` }
-    : { big: String(sm.trades), sub: "işlem" };
-  const events = allEvents.filter((e) => e.date.startsWith(String(year))).map((e) => ({ ...e, f: frac(e.date), c: cat(e.category)[1] }));
-  const dates = [...trades.map((t) => t.d), ...C.cash.filter(inYear).map((c) => c.d)].sort();
-  const lastF = dates.length ? frac(dates[dates.length - 1]) : 1;
-  const now = new Date(), partial = year >= now.getFullYear();
-  return finish({ year, days, trades, events, partial, lastF: partial ? Math.max(lastF, frac(now.toISOString().slice(0, 10))) : 1, center, wave: "iç dalga para girişi ve çıkışı", user: true });
 }
 
 /** t: 0..1 iğnenin ilerlemesi. size: tuval kenarı (css px). */
