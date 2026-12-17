@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kâr/zarar, nihayet doğru · defter.</title>
+<meta name="description" content="Midas'ın App Store yorumlarında en çok istenen özellik: doğru ve ayrıntılı kâr/zarar. Kendi işlem verimle yaptım.">
+<meta name="theme-color" content="#0b0e0d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Kâr/zarar, nihayet doğru · defter.">
+<meta property="og:description" content="Midas yorumlarında en çok istenen özellik, kendi verimle.">
+<meta property="og:url" content="https://alyboii.github.io/defter/kar-zarar/">
+<meta property="og:image" content="https://alyboii.github.io/defter/kar-zarar/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://alyboii.github.io/defter/kar-zarar/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect x='1' y='1' width='20' height='20' rx='6' fill='%23338ced'/%3E%3Cpath d='M6 15.5 9.5 11l3 2.5L16.5 7' fill='none' stroke='%230b0e0d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="kar-zarar.css">
+<script type="module" src="kar-zarar.js"></script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="6" fill="#338ced"/><path d="M6 15.5 9.5 11l3 2.5L16.5 7" fill="none" stroke="#0b0e0d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      defter.
+    </a>
+    <div class="spacer"></div>
+    <a class="btn" href="../">Panoya dön</a>
+  </div>
+</header>
+
+<main class="wrap kz">
+
+  <section class="kz-hero">
+    <p class="kz-kick">Bir kullanıcı isteği, çalışan hâliyle</p>
+    <h1>Kâr/zarar,<br>nihayet doğru.</h1>
+    <p class="kz-lede">Midas'ın App Store'daki son <b id="revTotal">482</b> yorumunu tek tek okudum. Kullanıcıların bir şey eklenmesini istediği yorumlarda en sık geçen konu, kâr/zararın doğru ve ayrıntılı gösterilmesi. Ben de kendi işlem verimle yaptım.</p>
+  </section>
+
+  <section class="card kz-reviews" aria-labelledby="revH">
+    <div class="kz-reviews-copy">
+      <h2 id="revH">Kullanıcılar ne istiyor?</h2>
+      <p class="sub">Bir özellik isteyen yorumların sayısı, konuya göre. <span id="revPeriod"></span></p>
+      <ul class="kz-asks">
+        <li>Hisseyi zararına satıp yeniden alınca eski zarar maliyetten kayboluyor.</li>
+        <li>Zarardaki hissede zararın azalması "kâr" diye görünüyor.</li>
+        <li>Aylık, yılbaşından beri ya da seçilen tarih aralığında kâr/zarar yok.</li>
+        <li>Getiri enflasyondan arındırılmış olarak görülemiyor.</li>
+      </ul>
+      <p class="kz-note">Yukarıdakiler yorumlardan özetlenmiştir. Her yorum elle okundu; övgü ve salt şikâyet sayılmadı.</p>
+    </div>
+    <div class="kz-bars" id="revBars" role="img" aria-label="Özellik isteklerinin konulara göre dağılımı"></div>
+  </section>
+
+  <section class="kz-tool" id="arac" aria-labelledby="toolH">
+    <div class="kz-tool-head">
+      <div>
+        <h2 id="toolH">Kâr/zararım</h2>
+        <p class="sub" id="rangeLabel"></p>
+      </div>
+      <div class="kz-ctl">
+        <div class="seg" role="group" aria-label="Tarih aralığı" id="ranges">
+          <button type="button" data-r="month">Bu ay</button>
+          <button type="button" data-r="3m">Son 3 ay</button>
+          <button type="button" data-r="ytd" aria-pressed="true">Yılbaşından beri</button>
+          <button type="button" data-r="y2025">2025</button>
+          <button type="button" data-r="all">Tümü</button>
+          <button type="button" data-r="custom">Özel</button>
+        </div>
+        <div class="kz-custom" id="custom" hidden>
+          <label>Başlangıç <input type="date" id="dFrom"></label>
+          <label>Bitiş <input type="date" id="dTo"></label>
+        </div>
+        <div class="seg" role="group" aria-label="Para birimi" id="ccy">
+          <button type="button" data-c="try" aria-pressed="true">TL</button>
+          <button type="button" data-c="own">Hissenin para birimi</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="kz-sum" id="sum"></div>
+
+    <div class="kz-table-wrap">
+      <table class="kz-table" id="tbl">
+        <thead>
+          <tr>
+            <th scope="col" data-k="s">Hisse</th>
+            <th scope="col" data-k="pnl" class="r" aria-sort="descending">Bu dönem</th>
+            <th scope="col" data-k="label">Ne oldu?</th>
+            <th scope="col" data-k="life" class="r">Ömür boyu</th>
+            <th scope="col" data-k="be" class="r">Başa baş fiyatı</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="kz-note">Başlığa tıklayarak sırala. "Bu dönem" = dönem sonu değer − dönem başı değer + satışlar + temettüler − alışlar; ücretler dahil. Başka kuruma taşınan hisseler, taşındığı günün fiyatıyla satılmış gibi sayılır.</p>
+  </section>
+
+  <section class="card kz-vs" aria-labelledby="vsH">
+    <div>
+      <h2 id="vsH">Ortalama maliyet mi, başa baş fiyatı mı?</h2>
+      <p class="sub">Ekstredeki ortalama maliyet yalnızca eldeki adetlerin maliyetine bakıyor. Başa baş fiyatı o hissedeki bütün geçmişini sayıyor: önceki satışlardan gelen kâr ya da zarar da işin içinde.</p>
+    </div>
+    <div class="kz-vs-grid" id="vs"></div>
+  </section>
+
+  <section class="kz-how" aria-labelledby="howH">
+    <h2 id="howH">Nasıl hesaplandı?</h2>
+    <ol>
+      <li>Üç yıllık ekstrelerdeki her alım, satım, temettü ve virman satır satır okundu; portföy gün gün yeniden kuruldu ve ekstredeki bakiyeyle kuruşu kuruşuna eşleşti.</li>
+      <li>Her hisse için iki günlük seri tutuldu: pozisyonun değeri ve o güne kadarki toplam nakit akışı. Herhangi bir tarih aralığının kâr/zararı, bu iki sayının toplamının aralık başı ile sonu arasındaki farkı. Maliyet yöntemi seçmeye gerek kalmıyor, aralıklar toplanabiliyor.</li>
+      <li>ABD hisselerinde TL sonucu, her alım ve satışın kendi günündeki kurla hesaplandı; kur etkisi de sonucun içinde.</li>
+      <li>"Ne oldu?" sütunu, dönemdeki değişimi hissenin ömür boyu sonucuyla birlikte okur: zarardaki bir hisse toparlandıysa bu "kâr ettim" değil "zararım azaldı" olarak yazılır.</li>
+    </ol>
+    <p class="kz-note">Veri: kendi Midas hesap ekstrelerim. Kod: <a href="https://github.com/alyboii/defter" target="_blank" rel="noopener">github.com/alyboii/defter</a></p>
+  </section>
+
+</main>
+</body>
+</html>

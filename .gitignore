@@ -22,3 +22,15 @@ design/references/*.webp
 .idea/workspace.xml
 .idea/shelf/
 .idea/usage.statistics.xml
+
+# Tanıtım filmi (video/)
+video/node_modules/
+video/.env
+video/renders/
+video/.hyperframes/
+
+# Midas tasarım önerisi (Midas mağaza görselleri içerir)
+tasarim-onerisi/
+
+# Tweet görselleri (scripts/make_kz_images.py üretir)
+paylasim/

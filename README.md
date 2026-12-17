@@ -57,6 +57,8 @@ python3 -m venv .venv
 .venv/bin/python scripts/parse_statements.py data/raw/*.pdf   # kendi ekstrelerinle
 .venv/bin/python scripts/export_site_data.py                  # site/data/site.json
 .venv/bin/python scripts/make_og_image.py                     # site/og.png (Twitter önizlemesi)
+.venv/bin/python scripts/export_pnl.py                        # site/data/pnl.json (Kâr/zarar sayfası)
+.venv/bin/python scripts/make_kz_images.py                    # kar-zarar/og.png ve paylaşım görselleri
 .venv/bin/python -m http.server 8000 --directory site         # http://localhost:8000
 ```
 
