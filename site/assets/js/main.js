@@ -4,6 +4,7 @@ import * as wrapped from "./wrapped.js";
 import * as events from "./events.js";
 import * as notes from "./notes.js";
 import * as timeline from "./timeline.js";
+import { initVideo } from "./video.js";
 
 // Tüm rakamlar scripts/export_site_data.py tarafından üretilen tek bir JSON'dan gelir.
 async function boot() {
@@ -29,4 +30,5 @@ function highlightNav() {
   ["genel", "zaman", "icgoru", "wrapped", "olaylar", "notlar", "yontem"].forEach((id) => obs.observe(document.getElementById(id)));
 }
 
+initVideo();
 boot();
