@@ -40,7 +40,6 @@ async function boot() {
   const film = makeFilm(S, globe, photos), peak = makePeak(S), race = makeRace(S);
   year(S); ending(S); player();
   loadGlobe(S, globe);
-  plak(S);
   const cam = camera(film);
 
   const bar = $("#pageBar");
@@ -67,64 +66,6 @@ async function loadGlobe(S, proxy) {
   }
 }
 
-/* ---------- yılın plağı: görününce iğne bir tur atar */
-async function plak(S) {
-  const { buildModel, drawRecord, storyImage } = await import("./plak.js");
-  await document.fonts.ready;
-  const cv = $("#plakCv"), g = cv.getContext("2d"), tip = $("#plakTip"), sec = $("#plak");
-  const myYears = [...new Set(S.trades.map((t) => +t.d.slice(0, 4)))].filter((y) => (S.wrapped.vs || []).some((v) => v.year === y) || y === S.wrapped.year);
-  const model = (y) => buildModel(S, y, cat);
-  let M = model(S.wrapped.year), t = 0, t0 = 0, hover = null, hits = [], size = 0;
-  const fit = () => { size = cv.clientWidth; const dpr = Math.min(devicePixelRatio, 2); cv.width = cv.height = Math.round(size * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); };
-  const draw = () => { hits = drawRecord(g, size, M, t, { hover }); };
-  const syms = () => {
-    $("#plakSyms").innerHTML = M.syms.slice(0, 8).map(([s, a]) => `<span style="--c:${M.color.get(s)}"><i></i>${s}</span>`).join("");
-    $("#plakH").innerHTML = `${M.year},<br>tek bir plakta.`;
-  };
-  const yearsUI = (ys, sel) => {
-    $("#plakYears").innerHTML = ys.map((y) => `<button type="button" data-y="${y}" aria-pressed="${y === sel}">${y}</button>`).join("");
-  };
-  const play = () => {
-    if (reduce) { t = 1; draw(); return; }
-    t0 = performance.now(); t = 0;
-    const step = (now) => { t = Math.min(1, (now - t0) / 4200); draw(); if (t < 1) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  };
-  yearsUI(myYears, M.year);
-  $("#plakYears").addEventListener("click", (e) => {
-    const b = e.target.closest("button"); if (!b) return;
-    document.querySelectorAll("#plakYears button").forEach((x) => x.setAttribute("aria-pressed", x === b));
-    M = model(+b.dataset.y); syms(); play();
-  });
-  $("#plakPlay").addEventListener("click", play);
-  $("#plakSave").addEventListener("click", async () => {
-    const btn = $("#plakSave"), old = btn.textContent; btn.textContent = "Hazırlanıyor…";
-    const blob = await storyImage(M, { url: "alyboii.github.io/defter", title: "Yılın plağı" });
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `yilin-plagi-${M.year}.png`; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000); btn.textContent = old;
-  });
-  cv.addEventListener("pointermove", (e) => {
-    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-    let best = null, bd = (size * 0.03) ** 2;
-    hits.forEach((h) => { const d = (h.x - x) ** 2 + (h.y - y) ** 2; if (d < bd) { bd = d; best = h.k; } });
-    if (best !== hover) {
-      hover = best; draw(); tip.classList.toggle("on", best != null);
-      if (best != null) {
-        const tr = M.trades[best];
-        tip.style.setProperty("--c", M.color.get(tr.s));
-        tip.innerHTML = `<small>${tr.side === "buy" ? "Alım" : "Satış"} · ${longDate(tr.d)}</small>${tr.s} · ${money(tr.a)}<em>${tr.m === "us" ? "ABD" : "BIST"} · saat ${String(tr.h).padStart(2, "0")}:00 civarı</em>`;
-      }
-    }
-    if (best != null) { tip.style.left = e.clientX + "px"; tip.style.top = e.clientY + "px"; }
-  });
-  cv.addEventListener("pointerleave", () => { hover = null; tip.classList.remove("on"); draw(); });
-
-  fit(); syms(); draw();
-  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { fit(); draw(); }, 120); });
-  let played = false;
-  new IntersectionObserver(([e]) => { if (e.isIntersecting && !played) { played = true; play(); } }, { threshold: 0.35 }).observe(sec);
-}
-
 /* sahneye göre kamera: hangi bölüm ekranın ortasındaysa küre oraya göre konumlanır */
 let globeRef = { pick: () => -1 };
 function camera(film) {
@@ -136,7 +77,6 @@ function camera(film) {
     karar: () => (tall() ? { dist: 4.2, offX: 0, offY: 1.0, tint: "#e76624" } : { dist: 3.5, offX: 0.95, offY: 0.05, tint: "#e76624" }),
     yaris: () => (tall() ? { dist: 6, offX: 0, offY: -2.1, tint: "#338ced" } : { dist: 5.5, offX: -2.1, offY: -1.65, tint: "#338ced" }),
     yil: () => ({ dist: 9, offX: 0, offY: 0, tint: "#d9960a" }),
-    plak: () => ({ dist: 30, offX: 0, offY: 0, tint: null }),
     son: () => (tall() ? { dist: 3.2, offX: 0, offY: -1.7, tint: "#00a888" } : { dist: 2.7, offX: 0, offY: -1.5, tint: "#00a888" }),
   };
   const ids = Object.keys(shots).map((id) => document.getElementById(id)).filter(Boolean);
