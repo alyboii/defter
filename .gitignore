@@ -34,3 +34,6 @@ tasarim-onerisi/
 
 # Tweet görselleri (scripts/make_kz_images.py üretir)
 paylasim/
+
+# 3D ve etkileşim denemeleri
+lab/

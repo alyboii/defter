@@ -217,19 +217,7 @@ export function init(S) {
       <div class="h-val num">${money(h.value, "USD", 2)}${chip(h.pnl, "%" + fmt(Math.abs(pct), 1))}</div></div>`;
   }).join("");
 
-  // ---------- piyasaya karşı
-  $("#benchSub").textContent = `${dlabel(S.bench_start, true)}'ten bu yana, TL bazında`;
-  const bmax = Math.max(...Object.values(S.bench));
-  $("#bars").innerHTML = Object.entries(S.bench).map(([k, v]) => `
-    <div class="bar-row ${k === "Portföyüm" ? "me" : ""}"><span class="label">${k}</span>
-      <div class="bar-track"><div class="bar-fill" style="width:${v / bmax * 100}%;transform:scaleX(0)"></div></div>
-      <span class="v num">+%${fmt(v, 1)}</span></div>`).join("");
-  const io = new IntersectionObserver((ents) => ents.forEach(en => {
-    if (!en.isIntersecting) return;
-    en.target.querySelectorAll(".bar-fill").forEach((b, i) => { b.style.transitionDelay = (i * 70) + "ms"; b.style.transform = "scaleX(1)"; });
-    io.unobserve(en.target);
-  }), { threshold: .4 });
-  io.observe($("#bars"));
+  bench(S);
 
   // ---------- kapanan işlemler
   const rs = [...S.realized].sort((a, b) => b.pct - a.pct);
@@ -242,4 +230,58 @@ export function init(S) {
       <div class="t-pct num ${t.pct >= 0 ? "pos" : "neg"}">${t.pct >= 0 ? "+" : "−"}%${fmt(Math.abs(t.pct), 1)}</div></div>`).join("");
 
   setBig(sum.value_try); setDeltas(); draw(true);
+}
+
+/** Piyasaya karşı: çizgiler gün gün getiri; fareyle gezince çubuklar o günün değerini gösterir. */
+function bench(S) {
+  const B = S.bench_series, dates = B.date, n = dates.length;
+  const names = Object.keys(S.bench);
+  const color = { "Portföyüm": "var(--series-1)", "Nasdaq 100": "var(--series-2)", "S&P 500": "var(--w-aqua)", "Dolar": "var(--bench)" };
+  const sub = $("#benchSub"), box = $("#benchChart"), svg = $("svg", box);
+  const all = names.flatMap((k) => B[k]);
+  const max = Math.max(...all) * 1.05, min = Math.min(0, ...all);
+
+  $("#bars").innerHTML = names.map((k) => `
+    <div class="bar-row ${k === "Portföyüm" ? "me" : ""}"><span class="label">${k}</span>
+      <div class="bar-track"><div class="bar-fill" style="background:${color[k]}"></div></div>
+      <span class="v num"></span></div>`).join("");
+  const rows = [...document.querySelectorAll("#bars .bar-row")];
+
+  const show = (i) => {
+    const last = i === n - 1;
+    sub.textContent = last ? `${dlabel(S.bench_start, true)}'ten bu yana, TL bazında` : `${dlabel(dates[i], true)} itibarıyla, TL bazında`;
+    rows.forEach((row, j) => {
+      const v = B[names[j]][i];
+      $(".bar-fill", row).style.width = Math.max(0, v) / max * 100 + "%";
+      $(".v", row).textContent = sgn(v);
+    });
+  };
+
+  let W = 0, H = 0;
+  const pad = { r: 44, t: 6, b: 22 };
+  const x = (i) => i / (n - 1) * (W - pad.r), y = (v) => pad.t + (1 - (v - min) / (max - min)) * (H - pad.t - pad.b);
+  function draw() {
+    W = box.clientWidth; H = box.clientHeight;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    let h = "";
+    for (let v = 0; v <= max; v += 20) h += `<line class="grid-line" x1="0" x2="${W - pad.r + 6}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${W - pad.r + 12}" y="${y(v) + 4}">%${v}</text>`;
+    const ticks = W < 420 ? 3 : 5;
+    for (let t = 0; t < ticks; t++) {
+      const i = Math.round(t / (ticks - 1) * (n - 1));
+      h += `<text class="axis" x="${x(i)}" y="${H - 4}" text-anchor="${t === 0 ? "start" : t === ticks - 1 ? "end" : "middle"}">${dlabel(dates[i])}</text>`;
+    }
+    [...names].reverse().forEach((k) => {
+      h += `<path class="${k === "Portföyüm" ? "me" : ""}" stroke="${color[k]}" d="${B[k].map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("")}"/>`;
+    });
+    svg.innerHTML = h + `<line class="cross" y1="${pad.t}" y2="${H - pad.b}" style="opacity:0"/>`;
+  }
+  svg.addEventListener("pointermove", (e) => {
+    const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left) / (W - pad.r) * (n - 1))));
+    const c = $(".cross", svg);
+    c.setAttribute("x1", x(i)); c.setAttribute("x2", x(i)); c.style.opacity = 1;
+    show(i);
+  });
+  svg.addEventListener("pointerleave", () => { $(".cross", svg).style.opacity = 0; show(n - 1); });
+  new ResizeObserver(draw).observe(box);
+  show(n - 1);
 }

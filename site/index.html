@@ -35,7 +35,6 @@
     </a>
     <nav class="tabs" aria-label="Bölümler">
       <a href="#genel" aria-current="true">Genel bakış</a>
-      <a href="#zaman">Zaman çizgisi</a>
       <a href="#icgoru">İçgörüler</a>
       <a href="#wrapped">Wrapped 2026</a>
       <a href="#olaylar">Olaylar</a>
@@ -59,11 +58,15 @@
 
   <!-- GENEL BAKIŞ -->
   <section id="genel" class="overview">
+    <div class="intro">
+      <h1>Üç yıllık Midas ekstrelerimi bir panoya çevirdim.</h1>
+      <p>Ben Ali. PDF ekstreleri ayrıştırıp portföyümü gün gün yeniden kurdum; hesapladığım değerle ekstredeki arasında 2 kuruş fark var.</p>
+    </div>
     <div class="grid">
       <div class="card hero-card">
         <div class="hero-head">
           <div>
-            <h1 style="margin:0;font-size:15px;font-weight:600">Toplam portföy değeri</h1>
+            <h2>Toplam portföy değeri</h2>
             <div class="big num" id="bigValue">—</div>
             <div class="deltas" id="deltas"></div>
           </div>
@@ -110,6 +113,7 @@
       <div class="card bench-card">
         <h2>Piyasaya karşı</h2>
         <div class="sub" id="benchSub"></div>
+        <div class="bench-chart" id="benchChart"><svg role="img" aria-label="Portföyümün ve endekslerin getirisi, gün gün"></svg></div>
         <div class="bars" id="bars"></div>
         <div class="note">Portföy getirisi zaman ağırlıklıdır: para giriş ve çıkışları ayıklanır. Endeksler TL'ye çevrildi.</div>
       </div>
@@ -119,20 +123,6 @@
         <div class="sub">FIFO ile, komisyonlar dahil. En iyi ve en kötü beşi.</div>
         <div class="t-list" id="trades"></div>
       </div>
-    </div>
-  </section>
-
-  <!-- ZAMAN ÇİZGİSİ -->
-  <section id="zaman">
-    <div class="section-head">
-      <h2 id="tlTitle">Yıl, tek bir çizgide</h2>
-      <p>İlk alımlar, en iyi ve en kötü günler, büyük kararlar. Gri işaretler o yılın dünya olayları.</p>
-    </div>
-    <div class="card tl-card">
-      <div class="tl-scroll" tabindex="0" aria-label="Zaman çizgisi, yatay kaydırılabilir">
-        <div class="tl-inner" id="tlInner"></div>
-      </div>
-      <div class="tl-legend"><span><i class="k-major"></i>önemli an</span><span><i class="k-first"></i>ilk alım</span><span><i class="k-ev"></i>dünya olayı</span><span class="tl-hint">Kaydır →</span></div>
     </div>
   </section>
 

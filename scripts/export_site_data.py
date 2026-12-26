@@ -73,6 +73,8 @@ def build_insights(daily, fx, fills, fifo):
     months = [dict(y=int(ix.year), m=int(ix.month),
                    pct=r(v * 100, 1) if alive.get(ix, False) and act.loc[ix.strftime("%Y-%m")].total_try.mean() > 500 else None)
               for ix, v in monthly.items() if ix >= first_active]
+    # yıl toplamı yuvarlanmış aylardan değil, günlük getiriden
+    years = {str(yy): r(((1 + g).prod() - 1) * 100, 1) for yy, g in ret.groupby(ret.index.year)}
 
     # 3) En derin düşüş (zaman ağırlıklı)
     tw = 1 + act.twr
@@ -97,7 +99,7 @@ def build_insights(daily, fx, fills, fifo):
     return dict(
         what_if={k: r(v, 0) for k, v in what.items()},
         invested_try=r(daily.invested_try.iloc[-1], 0),
-        monthly=months,
+        monthly=months, years=years,
         drawdown=dict(pct=r(dd.min() * 100, 1), peak=peak.strftime("%Y-%m-%d"), trough=trough.strftime("%Y-%m-%d"),
                       recovered=rec.index[0].strftime("%Y-%m-%d") if len(rec) else None,
                       days=int((rec.index[0] - trough).days) if len(rec) else None,
@@ -179,7 +181,10 @@ def main():
         "S&P 500": prices.history("SP500") * fx,
         "Dolar": fx,
     }).ffill().loc[BENCH_START:]
-    bench_ret = ((bench.iloc[-1] / bench.iloc[0] - 1) * 100).round(1).to_dict()
+    bench_pct = (bench / bench.iloc[0] - 1) * 100
+    bench_ret = bench_pct.iloc[-1].round(1).to_dict()
+    bench_series = dict(date=[x.strftime("%Y-%m-%d") for x in bench_pct.index],
+                        **{k: [r(v, 1) for v in bench_pct[k]] for k in bench_pct})
 
     # --- olaylar
     st = events.event_study(daily)
@@ -237,31 +242,6 @@ def main():
         spark=[r(v, 0) for v in yr.total_try.resample("W").last()],
     )
 
-    # --- wrapped: yılın zaman çizgisi, gece kuşu, yatırımcı tipi
-    def at(ts):
-        return r(yr.total_try.asof(pd.Timestamp(ts).normalize()), 0)
-
-    tl = [dict(date=yr.index[0].strftime("%Y-%m-%d"), kind="start", value=r(yr.total_try.iloc[0], 0))]
-    mile = next((m for m in (100_000, 1_000_000) if yr.total_try.iloc[0] < m <= yr.total_try.max()), None)
-    if mile:
-        tl.append(dict(date=yr[yr.total_try >= mile].index[0].strftime("%Y-%m-%d"), kind="mile", value=mile))
-    before = set(fills[fills.datetime.dt.year < y].symbol)
-    for sym, ts in f[f.side == "buy"].groupby("symbol").datetime.min().items():
-        if sym not in before:
-            tl.append(dict(date=ts.strftime("%Y-%m-%d"), kind="first", symbol=sym, time=ts.strftime("%H:%M")))
-    tl.append(dict(date=yd.idxmax().strftime("%Y-%m-%d"), kind="best", pct=r(yd.max() * 100, 1)))
-    tl.append(dict(date=yd.idxmin().strftime("%Y-%m-%d"), kind="worst", pct=r(yd.min() * 100, 1)))
-    if notes["big_sale"]["date"].startswith(str(y)):
-        tl.append(dict(date=notes["big_sale"]["date"], kind="sale", n=notes["big_sale"]["n"]))
-    dep = c[(c.type == "para yatırma") & (c.market == "BIST")]
-    if len(dep):
-        bd = dep.loc[dep.amount.idxmax()]
-        tl.append(dict(date=bd.exec_dt.strftime("%Y-%m-%d"), kind="deposit", value=r(bd.amount, 0)))
-    tl.append(dict(date=yr.total_try.idxmax().strftime("%Y-%m-%d"), kind="peak", value=r(yr.total_try.max(), 0)))
-    for e in tl:
-        e["at"] = at(e["date"])
-    tl.sort(key=lambda e: e["date"])
-
     # --- wrapped: geçen yılın sen'i
     def year_stats(yy):
         fy = fills[fills.datetime.dt.year == yy]
@@ -293,7 +273,7 @@ def main():
     realized = [dict(symbol=x.symbol, market=x.market, pct=r(x.pnl_pct * 100, 1), pnl=r(x.pnl), ccy=x.currency,
                      days=int(x.holding_days), sold=x.sell_date.strftime("%Y-%m-%d")) for x in fifo.itertuples()]
 
-    # --- yılın plağı için her işlemin TL tutarı
+    # --- her işlemin TL tutarı
     fxs = fx.sort_index()
     def try_amt(t):
         return t.gross_amount * (float(fxs.asof(t.datetime.normalize())) if t.currency == "USD" else 1.0)
@@ -311,10 +291,9 @@ def main():
     )
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(dict(summary=summary, series=series, bench_start=BENCH_START, bench=bench_ret,
+    OUT.write_text(json.dumps(dict(summary=summary, series=series, bench_start=BENCH_START, bench=bench_ret, bench_series=bench_series,
                                    events=ev, wrapped=wrapped, holdings=holdings, realized=realized,
                                    insights=insights, notes=notes,
-                                   timeline=dict(year=y, items=tl),
                                    trades=[dict(d=t.datetime.strftime("%Y-%m-%d"), s=t.symbol, side=t.side, m="us" if t.market != "BIST" else "tr",
                                                 a=r(try_amt(t), 0), h=int(t.datetime.hour))
                                            for t in fills.sort_values("datetime").itertuples()]),

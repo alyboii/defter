@@ -55,15 +55,13 @@ export function init(S) {
     let h = `<span></span>${months.map(m => `<span class="h">${m}</span>`).join("")}<span class="h tot-h" style="text-align:right">Yıl</span>`;
     years.forEach(y => {
       h += `<span class="yr">${y}</span>`;
-      let prod = 1;
       for (let m = 1; m <= 12; m++) {
         const c = I.monthly.find(x => x.y === y && x.m === m);
         if (!c) { h += `<span></span>`; continue; }
         if (c.pct == null) { h += `<span class="c na" title="${months[m-1]} ${y}: portföy boştu">·</span>`; continue; }
-        prod *= 1 + c.pct / 100;
         h += `<span class="c" style="${tone(c.pct)}" title="${months[m-1]} ${y}: ${sgn(c.pct)}">${c.pct > 0 ? "+" : c.pct < 0 ? "−" : ""}${fmt(Math.abs(c.pct), Math.abs(c.pct) < 10 ? 1 : 0)}</span>`;
       }
-      const t = (prod - 1) * 100;
+      const t = I.years[y];
       h += `<span class="tot num ${t >= 0 ? "pos" : "neg"}">${sgn(t)}</span>`;
     });
     $("#heat").innerHTML = h;
