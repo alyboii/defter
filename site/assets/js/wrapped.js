@@ -1,212 +1,149 @@
-import { $, fmt, money, months, dlabel, chip, reduce, sgn, grow } from "./util.js";
+import { $, fmt, money, months, reduce, sgn } from "./util.js";
 
-/** Wrapped: hikâye oynatıcı (kartlar, ilerleme çubuğu, klavye, paylaşım kartı). */
+/**
+ * Yılın özeti: sayfa genişliğinde, afiş gibi kartlar. Her kartın görseli gerçek veriden çizilir
+ * (işlem günleri, aylık getiriler, elde tutulan gün sayısı...). Kart, basılan noktadan açılarak gelir.
+ */
+const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const DUR = 6000;
+
 export function init(S) {
-  const sum = S.summary;
-  const I = S.insights;
-  // ---------- wrapped
-  const W = S.wrapped;
-  const ink = "#0b0e0d";
-  const kurKazanc = (W.rate_now / W.avg_rate_all - 1) * 100;
-  const monthsLong = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
-  const m26 = Array.from({ length: 12 }, (_, k) => (I.monthly.find(x => x.y === W.year && x.m === k + 1) || {}).pct ?? null);
-  const beat = W.ytd - W.sp_ytd;
-  const daysTR = ["Pzt", "Sal", "Çar", "Per", "Cum"];
+  const W = S.wrapped, stage = $("#wr"), cardsEl = $("#wrCards"), bar = $("#wrBar"), pauseBtn = $("#wrPause");
+  const T = S.trades.filter((t) => t.d.startsWith(String(W.year)));
+  const dayOf = (d) => (Date.UTC(...d.split("-").map((v, i) => +v - (i === 1))) - Date.UTC(W.year, 0, 1)) / 864e5;
+  const path = (a, w, h, lo, hi, n = a.length) => a.map((v, i) => `${i ? "L" : "M"}${(i / (n - 1) * w).toFixed(1)},${(h - (v - lo) / (hi - lo) * h).toFixed(1)}`).join("");
+  const chars = (s) => [...s].map((c, i) => `<span style="--k:${i}"><i>${c}</i></span>`).join("");
+  const big = (s, cls = "") => `<div class="wr-big num ${cls}" role="text" aria-label="${s}">${chars(s)}</div>`;
+  const foot = (b, p) => `<div class="wr-foot">${big(b)}<p>${p}</p></div>`;
 
-  // mini grafikler
-  const vizDots = () => {
-    let h = "";
-    for (let k = 0; k < W.orders; k++) h += `<i class="${k < W.trades ? "" : "off"}" style="--k:${k}"></i>`;
-    return `<div class="dots">${h}</div><div class="legend-ink"><span><i></i>gerçekleşen</span><span><i class="off"></i>iptal ya da süresi dolan</span></div>`;
-  };
-  const RL = (S.insights.real || []).find((r) => r.year === W.year), RP = (S.insights.real || []).find((r) => r.year === W.year - 1);
-  const vizReal = () => `<div class="race">
-      <div><span>TL getirim, ${sgn(RL.try_pct)}</span><i class="bar me" style="width:100%"></i></div>
-      <div><span>Enflasyon, ${sgn(RL.cpi_pct)}</span><i class="bar them" style="width:${RL.cpi_pct / RL.try_pct * 100}%"></i></div>
-    </div>`;
-  const vizRace = () => `<div class="race">
-      <div><span>Ali, ${sgn(W.ytd)}</span><i class="bar me" style="width:100%"></i></div>
-      <div><span>S&amp;P 500, ${sgn(W.sp_ytd)}</span><i class="bar them" style="width:${W.sp_ytd / W.ytd * 100}%"></i></div>
-    </div>`;
-  const vizMonths = () => {
-    const mx = Math.max(...m26.filter(v => v != null).map(Math.abs));
-    const bi = m26.indexOf(W.best_month.pct);
-    return `<div class="mbars">${m26.map((v, k) => `<div class="${k === bi ? "best" : ""}">${v == null ? "" : `<i class="${v >= 0 ? "p" : "n"}" style="--k:${k};height:${Math.max(2, Math.abs(v) / mx * 50)}%"></i>`}</div>`).join("")}</div>
-      <div class="mlabels">${months.map(m => `<span>${m[0]}</span>`).join("")}</div>`;
-  };
-  const vizHeat = () => {
-    const mx = Math.max(...W.heat.flat());
-    let h = "", k = 0;
-    W.heat.forEach((row, d) => {
-      h += `<span>${daysTR[d]}</span>`;
-      row.forEach((v, c) => {
-        const fav = daysTR[d] === W.fav_day.slice(0, 3) && c + 10 === W.fav_hour;
-        h += `<i class="${v ? "" : "z"} ${fav ? "fav" : ""}" style="--s:${v / mx * 5};--k:${k++}"></i>`;
-      });
-    });
-    h += `<span></span>` + [10, 12, 14, 16, 18, 20, 22].map(x => `<span class="hl">${x}</span>`).join("");
-    return `<div class="hmap">${h}</div>`;
-  };
-  const kb = (v) => v >= 1e6 ? `₺${fmt(v / 1e6, 1)} mn` : v >= 1e4 ? `₺${fmt(v / 1e3)} bin` : money(v);
-  const VS = W.vs;
-  const vizVs = () => {
-    const [a, b] = VS;
-    const rows = [["İşlem", a.trades, b.trades], ["Hacim", kb(a.volume), kb(b.volume)], ["Getiri", sgn(a.ret), sgn(b.ret)],
-      ["Yıl sonu", kb(a.end), kb(b.end)], ["Favori hisse", a.top, b.top], ["Favori saat", `${a.hour}:00`, `${b.hour}:00`]];
-    return `<div class="yvs"><span></span><span class="h">${a.year}</span><span class="h">${b.year}</span>${rows.map(([l, x, y], k) =>
-      `<span class="l" style="--k:${k}">${l}</span><span class="o num" style="--k:${k}">${x}</span><b class="num" style="--k:${k}">${y}</b>`).join("")}</div>`;
-  };
+  // --- görseller
+  const spark = W.spark, spLo = Math.min(...spark), spHi = Math.max(...spark);
+  const introArt = `<svg class="wr-line" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><path d="${path(spark, 1000, 400, spLo, spHi)}"/></svg>`;
+
+  // yılın barkodu: her işlem, yapıldığı günün yerinde bir çizgi
+  const seen = {};
+  const barcode = `<div class="wr-code" aria-hidden="true">${T.map((t, k) => {
+    const n = (seen[t.d] = (seen[t.d] || 0) + 1) - 1;
+    return `<i class="${t.side}" style="--x:${(dayOf(t.d) / 365 * 100).toFixed(2)};--n:${n};--k:${k}"></i>`;
+  }).join("")}<div>${months.map((m) => `<span>${m}</span>`).join("")}</div></div>
+    <div class="wr-key" aria-hidden="true"><span><i class="buy"></i>alış</span><span><i class="sell"></i>satış</span></div>`;
+
+  const n = W.top_symbol_trades;
+  const echo = `<div class="wr-echo" style="--n:${n}" role="text" aria-label="${W.top_symbol}">${Array.from({ length: n }, (_, k) => `<b style="--k:${n - 1 - k}">${W.top_symbol}</b>`).join("")}</div>`;
+
+  const B = S.bench_series, i0 = Math.max(0, B.date.findIndex((d) => d >= `${W.year}-01-01`) - 1);
+  const reb = (a) => a.slice(i0).map((v) => ((100 + v) / (100 + a[i0]) - 1) * 100);
+  const mine = reb(B["Portföyüm"]), sp = reb(B["S&P 500"]);
+  const lo = Math.min(...mine, ...sp), hi = Math.max(...mine, ...sp);
+  const endY = (a) => (1 - (a[a.length - 1] - lo) / (hi - lo)) * 100;
+  const race = `<div class="wr-race" aria-hidden="true"><svg viewBox="0 0 1000 400" preserveAspectRatio="none"><path class="sp" d="${path(sp, 1000, 400, lo, hi)}"/><path class="me" d="${path(mine, 1000, 400, lo, hi)}"/></svg>
+      <span class="me" style="top:${endY(mine)}%">Portföyüm</span><span class="sp" style="top:${endY(sp)}%">S&amp;P 500</span></div>`;
+
+  const m12 = Array.from({ length: 12 }, (_, k) => (S.insights.monthly.find((x) => x.y === W.year && x.m === k + 1) || {}).pct ?? 0);
+  const up = Math.max(...m12, 0), dn = Math.max(...m12.map((v) => -v), 0);
+  const bars = `<div class="wr-months" style="--base:${(up / (up + dn) * 100).toFixed(1)}%" aria-hidden="true">${m12.map((v, k) => `<div class="${k + 1 === W.best_month.m ? "best" : ""}"><i class="${v < 0 ? "dn" : ""}" style="--h:${(Math.abs(v) / (up + dn) * 100).toFixed(1)}%;--k:${k}"></i><span>${months[k]}</span></div>`).join("")}</div>`;
+
+  // elde tutulan her gün bir nokta
+  const days = W.best_trade.days, cols = 53;
+  const dots = (c) => { let h = ""; for (let k = 0; k < days; k++) h += `<circle cx="${(k % c) * 10 + 5}" cy="${Math.floor(k / c) * 10 + 5}" r="3.1"/>`; return `<svg preserveAspectRatio="xMinYMid" viewBox="0 0 ${c * 10} ${Math.ceil(days / c) * 10}">${h}</svg>`; };
+  const dayGrid = `<div class="wr-days" aria-hidden="true"><div class="wide">${dots(cols)}</div><div class="tall">${dots(28)}</div></div>`;
+
+  // yatırımcı tipi: dört huy, dört yaprak
   const TYPES = {
-    sabir: { name: "Sabırlı Bahçıvan", label: "Sabır", val: (v) => `${v} gün`,
-      body: (t) => `Kazanan hisselerini tipik olarak <b>${t.v} gün</b> tuttun. Ekiyorsun, suluyorsun, bekliyorsun.` },
-    kesir: { name: "Kesirli Koleksiyoncu", label: "Kesirli hisse", val: (v) => `%${fmt(v)}`,
-      body: (t) => `Kesirli hisse oranın <b>%${fmt(t.v)}</b>. Bütün pastayı değil, en iyi dilimleri alıyorsun.` },
-    dolar: { name: "Dolar Avcısı", label: "Dolar alımı", val: (v) => `${v} kez`,
-      body: (t) => `Bu yıl <b>${t.v} kez</b> dolar aldın. Kuru kollamak senin işin.` },
-    gece: { name: "Gece Kuşu", label: "Gece mesaisi", val: (v) => `%${fmt(v)}`,
-      body: (t) => `İşlemlerinin <b>%${fmt(t.v)}</b> kadarı gece 22'den sonra. Piyasa New York'ta, sen yataktasın.` },
+    sabir: ["Sabırlı Bahçıvan", "sabır", (v) => `${v} gün`, (v) => `Kazandıran hisselerimi tipik olarak <b>${v} gün</b> tutuyorum. Ekiyorum, suluyorum, bekliyorum.`],
+    kesir: ["Kesirli Koleksiyoncu", "kesirli hisse", (v) => `%${fmt(v)}`, (v) => `İşlemlerimin <b>%${fmt(v)}</b> kadarı kesirli hisse. Bütün pastayı değil, en iyi dilimleri alıyorum.`],
+    dolar: ["Dolar Avcısı", "dolar alımı", (v) => `${v} kez`, (v) => `Bu yıl <b>${v} kez</b> dolar aldım. Kuru kollamak benim işim.`],
+    gece: ["Gece Kuşu", "gece işlemi", (v) => `%${fmt(v)}`, (v) => `İşlemlerimin <b>%${fmt(v)}</b> kadarı gece 22'den sonra.`],
   };
-  const vizTraits = () => `<div class="traits">${Object.entries(W.traits).map(([k, t], i) => `
-      <div class="${k === W.type ? "top" : ""}"><span>${TYPES[k].label}</span><b class="num">${TYPES[k].val(t.v)}</b>
-        <em><i style="--w:${Math.max(.06, t.s)};--k:${i}"></i></em></div>`).join("")}</div>`;
-  const [nDate, nTime] = W.night.dt.split(" ");
-  const nH = +nTime.slice(0, 2), [, nM, nD] = nDate.split("-").map(Number);
-  const nightWhen = nH < 6 ? `${nD} ${monthsLong[nM - 1]} gecesi, herkes uyurken` : `${nD} ${monthsLong[nM - 1]} akşamı`;
-  const stars = Array.from({ length: 14 }, (_, k) => `<circle cx="${(k * 53) % 300 + 10}" cy="${(k * 37) % 130 + 8}" r="${k % 3 ? 1.6 : 2.6}" style="--k:${k}"/>`).join("");
-  const vizNight = () => `<svg class="sky" viewBox="0 0 320 150" aria-hidden="true"><g fill="#e9efec">${stars}</g>
-      <circle cx="250" cy="62" r="40" fill="var(--w-yellow)"/><circle cx="270" cy="48" r="36" fill="var(--w-ink)"/></svg>`;
-  const art = {
-    rocket: `<div class="art"><svg class="rocket" viewBox="0 0 168 168" fill="none" stroke="${ink}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M84 18c24 17 32 45 26 82H58c-6-37 2-65 26-82z" fill="rgb(255 255 255 / .22)"/><circle cx="84" cy="62" r="11" fill="${ink}"/><path d="M58 100l-17 19 19 2M110 100l17 19-19 2"/><path d="M72 132c4 11 8 18 12 22 4-4 8-11 12-22" fill="#ffd23f"/></svg></div>`,
-    coin: `<div class="art"><svg viewBox="0 0 168 168" fill="none" stroke="${ink}" stroke-width="5" stroke-linecap="round"><path d="M38 100v24c0 9 21 16 46 16s46-7 46-16v-24M38 76v24c0 9 21 16 46 16s46-7 46-16V76" /><path d="M38 52v24c0 9 21 16 46 16s46-7 46-16V52"/><ellipse cx="84" cy="52" rx="46" ry="16" fill="rgb(255 255 255 / .25)"/><path d="M84 44v16M78 48h9a4 4 0 0 1 0 8h-9"/></svg></div>`,
-    trophy: `<div class="art"><svg viewBox="0 0 168 168" fill="none" stroke="${ink}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M54 30h60v34a30 30 0 0 1-60 0z" fill="rgb(255 255 255 / .25)"/><path d="M54 42H34c0 20 10 30 24 32M114 42h20c0 20-10 30-24 32M84 94v24M62 138h44M70 118h28v20H70z"/><path d="M76 52l6 6 12-12"/></svg></div>`,
-  };
+  const flower = `<svg class="wr-flower" viewBox="-250 -250 500 500" aria-hidden="true">${Object.entries(W.traits).map(([k, t], i) => {
+    const L = 95 + 125 * t.s, a = -45 + i * 90, r = a * Math.PI / 180, lx = Math.sin(r) * L * 0.62, ly = -Math.cos(r) * L * 0.62;
+    return `<g class="p${i}" style="--k:${i}"><path transform="rotate(${a})" d="M0 0C${-L * 0.62} ${-L * 0.34} ${-L * 0.5} ${-L} 0 ${-L}C${L * 0.5} ${-L} ${L * 0.62} ${-L * 0.34} 0 0Z"/>
+      <text x="${lx}" y="${ly}"><tspan>${TYPES[k][2](t.v)}</tspan><tspan class="l" x="${lx}" dy="17">${TYPES[k][1]}</tspan></text></g>`;
+  }).join("")}</svg>`;
 
-  const stories = [
-    { intro: true, title: "Giriş", c: "#e9efec" },
-    { c: "var(--w-blue)", title: "Yılın temposu", top: `${W.year}'da`, to: W.trades, huge: fmt(W.trades),
-      body: `işlem yaptın. <b>${W.orders} emir</b> verdin, %${fmt(W.fill_rate)}'i gerçekleşti. Gerisi fikir değiştirmekti.`, viz: vizDots() },
-    { c: "var(--w-orange)", title: "Yılın hissesi", top: "Yılın hissesi", huge: W.top_symbol,
-      body: `<b>${W.top_symbol_trades} işlem</b>, ${money(W.top_symbol_volume)} hacim. Uzaya hiç bu kadar yakın olmamıştın.`, viz: art.rocket },
-    { c: "var(--w-aqua)", title: "Yılın getirisi", top: "Yılın getirisi", to: W.ytd, dec: 1, pre: "+%", size: 92, huge: sgn(W.ytd),
-      body: `Aynı dönemde S&amp;P 500, TL bazında ${sgn(W.sp_ytd)} getirdi. Endeksi <b>${fmt(beat, 1)} puan</b> geçtin.`, viz: vizRace() },
-    ...(RL ? [{ c: "var(--w-orange)", title: "Gerçek getirin", top: "Enflasyondan sonra", to: Math.abs(RL.real_pct), dec: 1, pre: RL.real_pct >= 0 ? "+%" : "−%", size: 92, huge: sgn(RL.real_pct),
-      body: `Fiyatlar ${sgn(RL.cpi_pct)} arttı; senin TL getirinden arta kalan bu. Dolar bazında <b>${sgn(RL.usd_pct)}</b>.${RP ? ` ${RP.year}'te <b>${sgn(RP.real_pct)}</b> idi.` : ""}`, viz: vizReal() }] : []),
-    { c: "var(--w-yellow)", title: "En iyi ayın", top: "En iyi ayın", huge: monthsLong[W.best_month.m - 1], size: 84,
-      body: `<b>${sgn(W.best_month.pct)}</b> ile yılın zirvesi. ${monthsLong[W.worst_month.m - 1]}'daki ${sgn(W.worst_month.pct)}'yi saymazsak, dümdüz bir tırmanış.`, viz: vizMonths() },
-    { c: "var(--w-blue)", title: "Dolar maliyetin", top: "Ortalama dolar alış kurun", to: W.avg_rate_all, dec: 2, huge: fmt(W.avg_rate_all, 2), size: 96,
-      body: `Bugün kur <b>${fmt(W.rate_now, 2)}</b>. Dolar alma zamanlaması Ali'ye <b>%${fmt(kurKazanc, 1)}</b> kazandırdı.`, viz: art.coin },
-    { c: "var(--w-orange)", title: "Favori saatin", top: `En sevdiğin an, ${W.fav_day}`, huge: `${String(W.fav_hour).padStart(2, "0")}:00`, size: 100,
-      body: `İstanbul kapanışa hazırlanırken New York'un açılışını bekliyorsun.`, viz: vizHeat() },
-    { c: "var(--w-ink)", dark: true, title: "Gece kuşu", top: "Gece kuşu", huge: nTime, size: 110,
-      body: `${nightWhen} <b>${W.night.symbol}</b> ${W.night.side === "buy" ? "aldın" : "sattın"}. Bu yıl işlemlerinin <b>%${fmt(W.night.share)}</b> kadarı gece 22'den sonra.`, viz: vizNight(), cls: "night" },
-    { c: "var(--w-aqua)", title: "En iyi işlemin", top: "En iyi işlemin", to: W.best_trade.pct, pre: "+%", huge: `+%${fmt(W.best_trade.pct)}`, size: 96,
-      body: `<b>${W.best_trade.symbol}</b> fonunu ${W.best_trade.days} gün tuttun. Sabır bu yıl da kazandırdı.`, viz: art.trophy },
-    ...(VS ? [{ c: "var(--w-yellow)", title: "Geçen yılın sen'i", top: "Ortalama emrin", huge: `×${fmt(VS[1].avg / VS[0].avg, 1)}`, size: 104,
-      body: `${money(VS[0].avg)} → <b>${money(VS[1].avg)}</b>. ${VS[1].avg >= VS[0].avg ? "Daha az tereddüt, daha büyük adımlar." : "Daha küçük ama daha sık adımlar."}`, viz: vizVs() }] : []),
-    { c: "var(--w-blue)", title: "Yatırımcı tipin", top: "Yatırımcı tipin", huge: TYPES[W.type].name, size: 62, cls: "type",
-      body: TYPES[W.type].body(W.traits[W.type]), viz: vizTraits() },
+  // --- metinler
+  const [nDate, nTime] = W.night.dt.split(" "), [, nM, nD] = nDate.split("-").map(Number);
+  const nWhen = `${nD} ${MONTHS[nM - 1]} ${+nTime.slice(0, 2) < 6 ? "gecesi" : "akşamı"}`;
+  const vol = W.top_symbol_volume >= 1e4 ? `₺${fmt(W.top_symbol_volume / 1e3)} bin` : money(W.top_symbol_volume);
+  const tweet = encodeURIComponent(`${W.year} yatırım özetim: ${sgn(W.ytd)} getiri, ${W.trades} işlem, yılın hissesi ${W.top_symbol}. Kendi Midas ekstrelerimden, pandas ve SQL ile çıkardım.`);
+  const best = MONTHS[W.best_month.m - 1], ty = TYPES[W.type];
+
+  const cards = [
+    { id: "intro", t: "Giriş", h: `${big(String(W.year))}${introArt}<p class="wr-lead">Yatırımla geçen bir yılın özeti.</p>` },
+    { id: "tempo", t: "Yılın temposu", h: barcode + foot(fmt(W.trades), `işlem yaptım. Yukarıdaki her çizgi biri. <b>${W.orders} emir</b> vermiştim, kalanında fikir değiştirdim.`) },
+    { id: "hisse", t: "Yılın hissesi", h: `${echo}<p class="wr-lead"><b>${n} işlem</b>, ${vol} hacim. Bu yıl en çok onunla uğraştım.</p>` },
+    { id: "getiri", t: "Yılın getirisi", h: race + foot(sgn(W.ytd), `yılbaşından bu yana getirim. S&amp;P 500, TL bazında <b>${sgn(W.sp_ytd)}</b> getirdi.`) },
+    { id: "ay", t: "En iyi ayım", h: bars + foot(best, `<b>${sgn(W.best_month.pct)}</b> ile yılın zirvesi. En zoru ${MONTHS[W.worst_month.m - 1]} oldu, ${sgn(W.worst_month.pct)}.`) },
+    { id: "gece", t: "Gece kuşu", h: `<div class="wr-moon" aria-hidden="true"></div>${foot(nTime, `${nWhen}, <b>${W.night.symbol}</b> ${W.night.side === "buy" ? "aldım" : "sattım"}. Bu yılki işlemlerimin %${fmt(W.night.share)} kadarı 22'den sonra.`)}` },
+    { id: "sabir", t: "En iyi işlemim", h: dayGrid + foot(`+%${fmt(W.best_trade.pct)}`, `<b>${W.best_trade.symbol}</b> fonundan. Her nokta elimde tuttuğum bir gün, toplam <b>${fmt(days)} gün</b>.`) },
+    { id: "tip", t: "Yatırımcı tipim", h: `${flower}<div class="wr-type"><h3>${ty[0].replace(" ", "<br>")}</h3><p>${ty[3](W.traits[W.type].v)}</p></div>` },
+    { id: "son", t: "Özet", h: `<div class="wr-end">
+        <div class="a"><span>Yılın getirisi</span><b class="num">${sgn(W.ytd)}</b></div>
+        <div class="b"><span>İşlem</span><b class="num">${W.trades}</b></div>
+        <div class="c"><span>Yılın hissesi</span><b>${W.top_symbol}</b></div>
+        <div class="d"><span>En iyi ay</span><b>${best}</b></div>
+        <div class="e"><b>defter. ${W.year}</b><div><button type="button" id="wrAgain">Baştan izle</button><a href="https://twitter.com/intent/tweet?text=${tweet}" target="_blank" rel="noopener">X'te paylaş</a></div></div>
+      </div>` },
   ];
+  cardsEl.innerHTML = cards.map((c, i) => `<article class="wr-card wr-${c.id}" aria-label="${c.t}" aria-hidden="true" inert>${i && i < cards.length - 1 ? `<div class="wr-kick">${c.t}</div>` : ""}${c.h}</article>`).join("");
+  bar.innerHTML = cards.map((c, i) => `<button type="button" data-i="${i}" aria-label="${c.t}"><i></i></button>`).join("");
 
-  const sp = W.spark, spMin = Math.min(...sp), spMax = Math.max(...sp);
-  const spD = sp.map((v, i) => `${i ? "L" : "M"}${(i / (sp.length - 1) * 300).toFixed(1)},${(52 - (v - spMin) / (spMax - spMin) * 48).toFixed(1)}`).join("");
-  const tweet = encodeURIComponent(`${W.year} yatırım özetim: ${sgn(W.ytd)} getiri (S&P 500'ü ${fmt(beat, 1)} puan geçtim), ${W.trades} işlem, yılın hissesi ${W.top_symbol}. Kendi Midas ekstrelerimden, pandas ve SQL ile çıkardım.`);
-  const mark = `<svg width="18" height="18" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="6" fill="#338ced"/><path d="M6 15.5 9.5 11l3 2.5L16.5 7" fill="none" stroke="#0b0e0d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-
-  const storyHTML = (s) => {
-    if (s.intro) return `<div class="story intro">
-      <div class="shapes" aria-hidden="true">
-        <i style="--k:0;--t:rotate(0deg);left:8px;top:20px;width:150px;height:150px;border-radius:50%;background:var(--w-blue)"></i>
-        <i style="--k:1;--t:rotate(14deg);left:150px;top:4px;width:120px;height:120px;border-radius:22px;background:var(--w-orange)"></i>
-        <i style="--k:2;--t:rotate(0deg);left:196px;top:132px;width:130px;height:130px;border-radius:130px 0 0 0;background:var(--w-aqua)"></i>
-        <i style="--k:3;--t:rotate(-12deg);left:40px;top:186px;width:150px;height:56px;border-radius:28px;background:var(--w-yellow)"></i>
-      </div>
-      <div class="huge num" data-in style="--i:2">${W.year}</div>
-      <p data-in style="--i:3">Defterimin yılı, ${["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz", "on", "on bir", "on iki"][stories.length - 1]} kartta.</p>
-      <div class="hint" data-in style="--i:4">${mark} Dokun ya da bekle</div>
-    </div>`;
-    return `<div class="story ${s.cls || ""} ${s.dark ? "dark" : ""}" style="background:${s.c}">
-      <div class="deco" aria-hidden="true"><i class="a"></i><i class="b"></i></div>
-      <div class="kick" data-in style="--i:0">${s.top}</div>
-      <div class="huge num" data-in style="--i:1;${s.size ? `--fs:${s.size}px` : ""}" ${s.to != null ? `data-to="${s.to}" data-dec="${s.dec || 0}" data-pre="${s.pre || ""}"` : ""}>${s.huge}</div>
-      <p data-in style="--i:2">${s.body}</p>
-      <div class="viz" data-in style="--i:3">${s.viz}</div>
-    </div>`;
-  };
-  const shareHTML = `<div class="story share">
-      <div class="share-card" data-in style="--i:0">
-        <div class="sc-head"><span style="display:flex;align-items:center;gap:8px">${mark}defter.</span><span>${W.year} özeti</span></div>
-        <div class="sc-big num">${sgn(W.ytd)}</div>
-        <div class="sc-sub">yıllık getiri, S&amp;P 500'ü ${fmt(beat, 1)} puan geçti</div>
-        <svg class="sc-spark" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true">
-          <path d="${spD}L300,56L0,56Z" fill="rgb(51 140 237 / .18)"/><path d="${spD}" fill="none" stroke="#338ced" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
-        <div class="sc-grid">
-          <div style="background:var(--w-blue)"><b class="num">${W.trades}</b><span>işlem</span></div>
-          <div style="background:var(--w-orange)"><b>${W.top_symbol}</b><span>yılın hissesi</span></div>
-          <div style="background:var(--w-aqua)"><b>${monthsLong[W.best_month.m - 1]}</b><span>en iyi ay, ${sgn(W.best_month.pct)}</span></div>
-          <div style="background:var(--w-yellow)"><b class="num">${fmt(W.avg_rate_all, 2)}</b><span>ortalama dolar kurum</span></div>
-        </div>
-      </div>
-      <a class="btn" data-in style="--i:1" href="https://twitter.com/intent/tweet?text=${tweet}" target="_blank" rel="noopener">
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.9 2H22l-7.6 8.7L23 22h-6.8l-5.3-6.9L4.8 22H1.7l8.1-9.3L1 2h7l4.8 6.3zm-1.2 18h1.7L7.4 3.9H5.6z"/></svg>
-        X'te paylaş</a>
-      <div class="sc-foot" data-in style="--i:2">Kendi aracı kurum ekstrelerimden üretildi</div>
-    </div>`;
-
-  const storiesEl = $("#stories"), progEl = $("#progress"), stepsEl = $("#wSteps"), phone = $("#phone");
-  storiesEl.innerHTML = stories.map(storyHTML).join("") + shareHTML;
-  const all = [...stories, { title: "Paylaşım kartı", c: "#e9efec" }];
-  progEl.innerHTML = all.map(() => "<div><i></i></div>").join("");
-  stepsEl.innerHTML = all.map((s, i) => `<li><button data-i="${i}"><i class="sw" style="background:${s.c}"></i>${s.title}</button></li>`).join("");
-
-  function countUp(el) {
-    const to = +el.dataset.to, dec = +el.dataset.dec, pre = el.dataset.pre;
-    if (reduce) return;
-    const t0 = performance.now(), dur = 1000;
-    const st = (t) => {
-      const p = Math.min(1, (t - t0 - 150) / dur), e = p < 0 ? 0 : 1 - Math.pow(1 - p, 4);
-      el.textContent = pre + fmt(to * e, dec);
-      if (p < 1) requestAnimationFrame(st);
-    };
-    requestAnimationFrame(st);
-  }
-
-  let cur = 0, timer = null, t0 = 0, paused = false, elapsed = 0, hover = false;
-  const DUR = 5600;
-  const storyEls = [...storiesEl.children];
-  function go(i) {
-    cur = (i + all.length) % all.length; elapsed = 0; t0 = performance.now();
-    storyEls.forEach((el, k) => el.classList.toggle("active", k === cur));
-    [...progEl.children].forEach((p, k) => p.firstChild.style.width = k < cur ? "100%" : "0");
-    stepsEl.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", k === cur));
-    const isDark = ["intro", "share", "dark"].some((c) => storyEls[cur].classList.contains(c));
-    phone.classList.toggle("dark", isDark);
-    progEl.style.opacity = cur === all.length - 1 ? 0 : 1;
-    const h = storyEls[cur].querySelector("[data-to]"); if (h) countUp(h);
+  // --- oynatıcı
+  const els = [...cardsEl.children], segs = [...bar.children];
+  let cur = -1, raf = 0, last = 0, spent = 0, paused = reduce, visible = false, started = false;
+  function go(i, x = 100, y = 50) {
+    i = Math.max(0, Math.min(cards.length - 1, i));
+    if (i === cur) return;
+    els.forEach((el, k) => { el.classList.toggle("under", k === cur); el.classList.remove("active"); });
+    const el = els[i];
+    el.style.setProperty("--cx", x + "%"); el.style.setProperty("--cy", y + "%");
+    void el.offsetWidth; // animasyonlar her gelişte baştan başlasın
+    el.classList.add("active");
+    els.forEach((e, k) => { e.inert = k !== i; e.setAttribute("aria-hidden", k !== i); });
+    cur = i; spent = 0; stage.dataset.card = cards[i].id;
+    segs.forEach((b, k) => { b.firstChild.style.transform = `scaleX(${k < i ? 1 : 0})`; b.setAttribute("aria-current", k === i); });
   }
   function setPaused(v) {
-    if (v === paused) return;
-    if (v) elapsed += performance.now() - t0; else t0 = performance.now();
-    paused = v; phone.classList.toggle("is-paused", v && cur < all.length - 1);
+    paused = v;
+    pauseBtn.setAttribute("aria-label", v ? "Oynat" : "Duraklat"); pauseBtn.classList.toggle("off", v);
   }
   function tick(t) {
-    if (!paused && cur < all.length - 1) {
-      const p = Math.min(1, (elapsed + t - t0) / DUR);
-      progEl.children[cur].firstChild.style.width = p * 100 + "%";
-      if (p >= 1) go(cur + 1);
+    raf = 0;
+    if (!visible) return;
+    const dt = Math.min(100, t - last); last = t;
+    if (!paused && !holding && cur < cards.length - 1) {
+      spent += dt;
+      segs[cur].firstChild.style.transform = `scaleX(${Math.min(1, spent / DUR)})`;
+      if (spent >= DUR) go(cur + 1);
     }
-    timer = requestAnimationFrame(tick);
+    raf = requestAnimationFrame(tick);
   }
-  phone.addEventListener("pointerenter", () => setPaused(true));
-  phone.addEventListener("pointerleave", () => setPaused(false));
-  phone.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight") { go(cur + 1); e.preventDefault(); }
-    else if (e.key === "ArrowLeft") { go(cur - 1); e.preventDefault(); }
-    else if (e.key === " ") { setPaused(!paused); e.preventDefault(); }
+
+  // kısa basış kart değiştirir, basılı tutmak durdurur
+  let holding = false, timer = 0, held = false;
+  cardsEl.addEventListener("pointerdown", () => { held = false; timer = setTimeout(() => { holding = held = true; }, 220); });
+  const release = () => { clearTimeout(timer); holding = false; };
+  addEventListener("pointerup", release); addEventListener("pointercancel", release);
+  cardsEl.addEventListener("click", (e) => {
+    if (held || e.target.closest("a,button")) return;
+    const b = stage.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 100, y = (e.clientY - b.top) / b.height * 100;
+    go(cur + (x < 30 ? -1 : 1), x, y);
   });
-  $(".tap.prev").addEventListener("click", () => go(cur - 1));
-  $(".tap.next").addEventListener("click", () => go(cur + 1));
-  stepsEl.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) go(+b.dataset.i); });
-  // görünür olunca başla
-  new IntersectionObserver(([en]) => { if (en.isIntersecting && !timer) { go(0); if (!reduce) timer = requestAnimationFrame(tick); } }, { threshold: .5 }).observe(phone);
-  go(0);
+  bar.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) go(+b.dataset.i); });
+  $("#wrPrev").addEventListener("click", () => go(cur - 1, 0));
+  $("#wrNext").addEventListener("click", () => go(cur + 1));
+  pauseBtn.addEventListener("click", () => setPaused(!paused));
+  $("#wrAgain").addEventListener("click", () => go(0, 0));
+  stage.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") go(cur + 1); else if (e.key === "ArrowLeft") go(cur - 1, 0);
+    else if (e.key === " " && e.target === stage) setPaused(!paused); else return;
+    e.preventDefault();
+  });
+  setPaused(paused);
+  new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    if (!visible) return;
+    if (!started) { started = true; go(0); }
+    if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+  }, { threshold: 0.45 }).observe(stage);
 }

@@ -2,7 +2,7 @@ import * as overview from "./overview.js";
 import * as insights from "./insights.js";
 import * as wrapped from "./wrapped.js";
 import * as events from "./events.js";
-import * as notes from "./notes.js";
+import * as method from "./method.js";
 import { initVideo } from "./video.js";
 
 // Tüm rakamlar scripts/export_site_data.py tarafından üretilen tek bir JSON'dan gelir.
@@ -17,7 +17,7 @@ async function boot() {
     console.error("site.json yüklenemedi", err);
     return;
   }
-  for (const m of [overview, insights, wrapped, events, notes]) m.init(S);
+  for (const m of [overview, insights, wrapped, events, method]) m.init(S);
   highlightNav();
 }
 
@@ -26,7 +26,7 @@ function highlightNav() {
   const obs = new IntersectionObserver((ents) => ents.forEach((en) => {
     if (en.isIntersecting) links.forEach((a) => a.setAttribute("aria-current", a.getAttribute("href") === "#" + en.target.id));
   }), { rootMargin: "-40% 0px -55% 0px" });
-  ["genel", "icgoru", "wrapped", "olaylar", "notlar", "yontem"].forEach((id) => obs.observe(document.getElementById(id)));
+  ["genel", "icgoru", "wrapped", "olaylar", "yontem"].forEach((id) => obs.observe(document.getElementById(id)));
 }
 
 initVideo();

@@ -23,6 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
 <script type="module" src="assets/js/main.js"></script>
 </head>
 <body>
@@ -35,10 +36,9 @@
     </a>
     <nav class="tabs" aria-label="Bölümler">
       <a href="#genel" aria-current="true">Genel bakış</a>
-      <a href="#icgoru">İçgörüler</a>
+      <a href="#icgoru">Getiri</a>
       <a href="#wrapped">Wrapped 2026</a>
       <a href="#olaylar">Olaylar</a>
-      <a href="#notlar">Notlar</a>
       <a href="#yontem">Yöntem</a>
     </nav>
     <div class="spacer"></div>
@@ -58,9 +58,22 @@
 
   <!-- GENEL BAKIŞ -->
   <section id="genel" class="overview">
-    <div class="intro">
-      <h1>Üç yıllık Midas ekstrelerimi bir panoya çevirdim.</h1>
-      <p>Ben Ali. PDF ekstreleri ayrıştırıp portföyümü gün gün yeniden kurdum; hesapladığım değerle ekstredeki arasında 2 kuruş fark var.</p>
+    <div class="intro page-intro">
+      <div class="intro-copy">
+        <h1><span>Merhaba, <br class="lg-br">ben Ali.</span></h1>
+        <p class="lead">Son sınıf bilgisayar mühendisliği öğrencisiyim. Midas ekstrelerim ne alıp sattığımı söylüyordu, nasıl bir yatırımcı olduğumu söylemiyordu. Bu projeyi onu görmek için yaptım.</p>
+        <p>Üç yıllık ekstreyi Python ile PDF’ten okudum, pandas ve SQL ile analiz ettim, sonucu bu etkileşimli panoya çevirdim.</p>
+      </div>
+      <div class="intro-video">
+        <video id="introVid" poster="assets/media/tanitim-kisa.jpg" width="1920" height="1080" muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1">
+          <source src="assets/media/tanitim-kisa.mp4" type="video/mp4" media="(max-width: 760px)">
+          <source src="assets/media/tanitim-genis.mp4" type="video/mp4">
+        </video>
+        <button class="intro-open" type="button" id="introOpen" aria-label="Tanıtım videosunu sesli izle, 1 dakika">
+          <span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>Sesli izle, 1 dk</span>
+        </button>
+        <button class="intro-pause" type="button" id="introPause" aria-label="Önizlemeyi durdur"></button>
+      </div>
     </div>
     <div class="grid">
       <div class="card hero-card">
@@ -129,28 +142,12 @@
   <!-- İÇGÖRÜLER -->
   <section id="icgoru">
     <div class="section-head">
-      <h2>Rakamların söyledikleri</h2>
-      <p>Ekstrelerden çıkan altı soru. Her biri bir pandas ya da SQL sorgusunun sonucu.</p>
+      <h2>Ay ay getirim</h2>
+      <p>Hangi ay ne kazandım, enflasyon ve kur düşünce elimde ne kaldı?</p>
     </div>
     <div class="ins">
-      <div class="card ins-what">
-        <h3>Aynı parayı endekse koysaydım?</h3>
-        <div class="sub">Yatırdığım her lirayı, yatırdığım gün bu varlıklara koysaydım bugün ne olurdu?</div>
-        <div class="lede" id="whatLede"></div>
-        <div class="wf" id="whatBars"></div>
-        <div class="foot">Para giriş ve çıkışları aynı tarihlerde, aynı tutarlarla. Endeksler TL'ye çevrildi.</div>
-      </div>
-
-      <div class="card ins-wins">
-        <h3>Kazananı tutuyorum, kaybedeni kesiyorum</h3>
-        <div class="sub" id="winsSub"></div>
-        <div class="big-stat num" id="winRate"></div>
-        <div class="dur" id="winDur"></div>
-        <div class="foot">Çoğu yatırımcı tersini yapar: kazananı erken satar, kaybedeni bekletir. Buna davranışsal finansta "disposition effect" deniyor.</div>
-      </div>
-
       <div class="card ins-heat">
-        <h3>Ay ay getiri</h3>
+        <h3>Aylık tablo</h3>
         <div class="sub">Zaman ağırlıklı, para giriş çıkışından arındırılmış. Kesikli kutu: portföy boştu.</div>
         <div class="heat" id="heat"></div>
         <div class="heat-legend" id="heatLegend"></div>
@@ -169,41 +166,19 @@
         <div class="foot" id="realFoot"></div>
       </div>
 
-      <div class="card ins-dd">
-        <h3>En sert düşüş</h3>
-        <div class="sub" id="ddSub"></div>
-        <div class="uw" id="uw"></div>
-        <div class="days" id="days"></div>
-      </div>
-
-      <div class="card ins-fee">
-        <h3>Küçük emir pahalı emir</h3>
-        <div class="sub">ABD hesabında ödenen komisyonun işlem tutarına oranı</div>
-        <div class="lede" id="feeLede"></div>
-        <div class="dur" id="feeDur"></div>
-        <div class="foot" id="feeFoot"></div>
-      </div>
     </div>
   </section>
 
   <!-- WRAPPED -->
   <section id="wrapped">
-    <div class="section-head">
-      <h2>Yılın özeti, hikâye olarak</h2>
-      <p>Uygulamaların yıl sonu özetleri gibi, ama kendi ekstrelerimden. Karta dokun ya da soldan bir bölüm seç.</p>
-    </div>
-    <div class="wrapped">
-      <div class="w-copy">
-        <h3 id="wTitle">2026'da defterimde neler oldu?</h3>
-        <p>Her kart tek bir rakam ve onun hikâyesi. Sonuncusu paylaşmak için hazır bir özet.</p>
-        <ol class="w-steps" id="wSteps"></ol>
-      </div>
-      <div class="phone" id="phone" tabindex="0" aria-roledescription="hikâye" aria-live="polite" aria-label="Wrapped hikâyesi. Sol ve sağ ok tuşlarıyla gez, boşlukla duraklat.">
-        <div class="progress" id="progress"></div>
-        <span class="paused">Durdu</span>
-        <div id="stories"></div>
-        <button class="tap prev" aria-label="Önceki kart"></button>
-        <button class="tap next" aria-label="Sonraki kart"></button>
+    <h2 class="wr-h">Yılın özeti</h2>
+    <div class="wr" id="wr" tabindex="0" role="group" aria-roledescription="hikâye" aria-label="Yılın özeti. Sol ve sağ ok tuşlarıyla gez, boşlukla duraklat.">
+      <div class="wr-cards" id="wrCards"></div>
+      <div class="wr-bar" id="wrBar"></div>
+      <div class="wr-ctl">
+        <button type="button" class="wr-pause" id="wrPause"></button>
+        <button type="button" id="wrPrev" aria-label="Önceki kart"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6"/></svg></button>
+        <button type="button" id="wrNext" aria-label="Sonraki kart"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4l6 6-6 6"/></svg></button>
       </div>
     </div>
   </section>
@@ -212,44 +187,19 @@
   <section id="olaylar">
     <div class="section-head">
       <h2>Dünya sarsılırken portföyüm</h2>
-      <p>Her olay için 5 gün öncesinden 10 gün sonrasına değişim. Sağdaki sütun o günlerde ne yaptığımı gösteriyor.</p>
+      <p>Bir olaya bas, küre oraya dönsün. Yüzdeler olaydan 5 gün öncesinden 10 gün sonrasına değişimi gösteriyor.</p>
     </div>
-    <div class="events">
-      <div class="card" style="padding:14px 8px 6px;overflow-x:auto">
-        <table>
-          <thead><tr><th>Tarih</th><th>Olay</th><th class="n">Ben</th><th class="n">S&amp;P 500</th><th class="n hide-sm">Nasdaq 100</th><th class="hide-sm">Ne yaptım</th></tr></thead>
-          <tbody id="evRows"></tbody>
-        </table>
+    <div class="card dunya" id="dunya">
+      <div class="dunya-stage" id="dunyaBox">
+        <canvas id="dunyaCv" aria-hidden="true"></canvas>
+        <div class="dunya-info" aria-live="polite">
+          <p class="dunya-kick" id="evKick"></p>
+          <h3 id="evTitle"></h3>
+          <div class="dunya-bars" id="evBars"></div>
+          <p class="dunya-did" id="evDid"></p>
+        </div>
       </div>
-      <aside class="callout">
-        <h3>Yapay zekâ satışında alıcı tarafındaydım</h3>
-        <p id="warText"></p>
-        <div class="kpis" id="warKpis"></div>
-      </aside>
-    </div>
-  </section>
-
-  <!-- KENAR NOTLARI -->
-  <section id="notlar">
-    <div class="section-head">
-      <h2>Defterin kenar notları</h2>
-      <p>Grafiklere sığmayan iki hikâye: verdiğim en büyük karar ve pişman olduğum satışlar.</p>
-    </div>
-    <div class="notes">
-      <div class="card note-sale">
-        <h3 id="saleTitle"></h3>
-        <div class="sub" id="saleSub"></div>
-        <div class="lede" id="saleLede"></div>
-        <div class="wf" id="saleBars"></div>
-        <div class="sale-items" id="saleItems"></div>
-        <div class="foot">Satıştan gelen para dolar olarak hesapta kaldı. Karşılaştırma son kapanış fiyatlarıyla.</div>
-      </div>
-      <div class="card note-regret">
-        <h3>Sattım, sonra uçtu</h3>
-        <div class="sub">Her karar iyi değildi. Sattıktan sonra en çok yükselenler:</div>
-        <div class="regret" id="regret"></div>
-        <div class="foot">Satış fiyatı ile son kapanış fiyatı arasındaki fark.</div>
-      </div>
+      <div class="dunya-list" id="evRows" role="group" aria-label="Dünya olayları"></div>
     </div>
   </section>
 
@@ -257,18 +207,45 @@
   <section id="yontem">
     <div class="section-head">
       <h2>Rakamlar nereden geliyor?</h2>
-      <p>İki Midas hesap ekstresi (BIST ve ABD) PDF'ten ayrıştırıldı, günlük fiyatlarla yeniden kuruldu.</p>
+      <p>Ekstrelerimi PDF'ten okuyup SQL'e aktardım, günlük fiyatlarla birleştirip bu siteye taşıdım. Aşağıda kendin dene.</p>
     </div>
-    <div class="method">
-      <div class="card">
-        <h3>Ekstreyle kuruşu kuruşuna</h3>
-        <b class="big2 num">₺178.251,10</b>
-        <p>Yeniden hesapladığım değer. Ekstrede yazan ₺178.251,12. Fark yuvarlamadan.</p>
+
+    <div class="card kagit" id="kagit">
+      <div class="kagit-stage">
+        <canvas id="kagitCv" aria-hidden="true"></canvas>
+        <span class="kagit-hint">Çevirmek için sürükle, okumak için satıra bas</span>
       </div>
-      <div class="card">
-        <h3>Veri hattı</h3>
-        <b class="big2">PDF → SQL → site</b>
-        <p>pdfplumber ile ayrıştırma, pandas ve SQLite ile analiz, Yahoo Finance fiyatları, DataSpell notebook'ları.</p>
+      <div class="kagit-side">
+        <div class="kagit-head">
+          <div class="seg" role="group" aria-label="Hesap" id="kgM">
+            <button type="button" data-m="US" aria-pressed="true">ABD</button>
+            <button type="button" data-m="BIST" aria-pressed="false">BIST</button>
+          </div>
+          <div class="kagit-nav">
+            <button class="btn" type="button" id="kgPrev" aria-label="Önceki işlem">‹</button>
+            <span class="num" id="kgNo"></span>
+            <button class="btn" type="button" id="kgNext" aria-label="Sonraki işlem">›</button>
+          </div>
+        </div>
+        <ol class="kg-steps" id="kgSteps">
+          <li><h3>Ekstredeki satır</h3><p class="kg-raw" id="kgRaw"></p></li>
+          <li><h3>Kod onu sütunlara ayırıyor</h3><div class="kg-tab" id="kgTab"></div></li>
+          <li><h3>Portföy grafiğindeki yerini buluyor</h3><svg class="kg-chart" id="kgChart" viewBox="0 0 420 96" aria-hidden="true"></svg><p class="kg-when num" id="kgWhen"></p></li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="card sor" id="sor">
+      <h3>Verime sen sor</h3>
+      <div class="sub">Bir soruya bas ya da kendi SQL'ini yaz. İşlemlerim tarayıcında açılıyor, hiçbir şey sunucuya gitmiyor.</div>
+      <div class="sor-ask" id="sqlAsk" role="group" aria-label="Hazır sorular"></div>
+      <div class="sor-grid">
+        <div class="sor-in">
+          <textarea id="sqlText" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SQL sorgusu"></textarea>
+          <div class="sor-bar"><button class="btn sor-run" type="button" id="sqlRun">Çalıştır</button><span class="sor-key">⌘ / Ctrl + Enter</span></div>
+          <p class="sor-schema"><b>islemler</b> tarih, saat, borsa, hisse, yon, adet, fiyat, para, tutar, komisyon, tutar_tl<br><b>gunluk</b> tarih, deger_tl, yatirilan_tl</p>
+        </div>
+        <div class="sor-res"><div class="sor-out" id="sqlOut" tabindex="0" aria-label="Sorgu sonucu"></div><p class="sor-info" id="sqlInfo" role="status"></p></div>
       </div>
     </div>
   </section>

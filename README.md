@@ -27,7 +27,7 @@ data/raw/*.pdf ─► scripts/parse_statements.py ─► data/processed/*.csv + 
               notebooks/*.ipynb ◄──────┼──────► scripts/export_site_data.py ─► site/data/site.json ─► site/
 ```
 
-**Doğrulama:** Ayrıştırılan hareketlerden yeniden kurulan bakiye ekstreyle kuruşu kuruşuna tutuyor
+**Doğrulama:** Ayrıştırılan hareketlerden yeniden kurulan bakiye ekstreyle tutuyor
 (toplam ₺178.251,10, ekstre ₺178.251,12; ABD nakit $2.536,27, ekstre $2.536,25). İşlem hacimleri birebir aynı.
 
 ## Tablolar (`data/processed/midas.db`)
@@ -56,6 +56,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt && .venv/bin/pip install -e .
 .venv/bin/python scripts/parse_statements.py data/raw/*.pdf   # kendi ekstrelerinle
 .venv/bin/python scripts/export_site_data.py                  # site/data/site.json
+.venv/bin/python scripts/export_method_data.py                # site/data/ekstre.json + defter.db (ham PDF gerekir)
 .venv/bin/python scripts/make_og_image.py                     # site/og.png (Twitter önizlemesi)
 .venv/bin/python scripts/export_pnl.py                        # site/data/pnl.json (Kâr/zarar sayfası)
 .venv/bin/python scripts/make_kz_images.py                    # kar-zarar/og.png ve paylaşım görselleri
@@ -74,7 +75,8 @@ Notebook'lar DataSpell için hazır: yorumlayıcı `.venv`, kernel `Python (Mida
 ## Site
 
 Derleme adımı olmayan statik bir site: `site/index.html`, `site/assets/style.css` ve
-`site/assets/js/` altında bölüm başına bir ES modülü (`overview`, `insights`, `wrapped`, `events`, `notes`).
+`site/assets/js/` altında bölüm başına bir ES modülü (`overview`, `insights`, `wrapped`, `events`, `method`).
+Yöntem bölümünde iki etkileşimli parça var: three.js ile çizilen 3D ekstre (`paper3d.js`; bir satıra basınca ham satır, ayrıştırılmış sütunlar ve grafikteki yeri görünür) ve tarayıcıda çalışan SQL kutusu ([sql.js](https://github.com/sql-js/sql.js), `site/vendor/` altında; veri yalnızca işlemler ve günlük portföy değeri).
 `site/hikaye/` kaydırmayla ilerleyen ayrı bir hikâye sayfası: portföy gün gün çizilirken arkada dünya olayları akıyor; three.js ile çizilen 3D küre her olayın yerine dönüp oradan İstanbul'a ışık yayı çiziyor (kıta verisi: Natural Earth, world-atlas). Olay fotoğrafları Wikimedia Commons'tan, sitede her birinin sahibi ve lisansı yazıyor; liste `site/data/photos.json`.
 Tüm rakamlar tek bir JSON'dan (`site/data/site.json`) okunur. GitHub Pages'e
 `.github/workflows/pages.yml` ile yayınlanır.

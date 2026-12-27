@@ -1,27 +1,13 @@
 import { $, fmt, money, months, sgn, reduce } from "../assets/js/util.js";
+import { cat, PLACE, DC } from "../assets/js/places.js";
 
 /**
  * "Defterim, dünyayla birlikte": kaydırmayla ilerleyen hikâye.
  * Her sahne (act) kendi ilerlemesini (0..1) kaydırma konumundan hesaplar;
  * film sahnesinde kaydırma bir oynatma kafasıdır ve yumuşatılarak (lerp) izlenir.
  */
-const CAT = {
-  "savaş": ["Savaş", "#eb6263"], "merkez_bankası": ["Merkez bankası", "#338ced"], "siyaset": ["Siyaset", "#00a888"],
-  "ticaret_savaşı": ["Ticaret savaşı", "#d9960a"], "kriz": ["Kriz", "#e76624"], "teknoloji": ["Teknoloji", "#b48cf2"],
-};
-const cat = (c) => CAT[c] || [c, "#7d8a83"];
 let scene = "intro"; // kameranın şu an baktığı bölüm
 
-// olayların haritadaki yeri (tarih → enlem, boylam)
-const DC = [38.9, -77.04], TOKYO = [35.68, 139.69], TEL_AVIV = [32.08, 34.78], TAHRAN = [35.69, 51.39], HURMUZ = [26.57, 56.25];
-const PLACE = {
-  "2024-04-13": TEL_AVIV, "2024-08-05": TOKYO, "2024-09-18": DC, "2024-10-01": [31.6, 35.1], "2024-11-05": [38.6, -77.6],
-  "2025-01-27": [30.27, 120.15], "2025-04-02": [39.4, -76.5], "2025-04-09": [39.9, -76.9], "2025-06-13": TAHRAN,
-  "2025-06-22": [34.88, 50.99], "2025-06-24": [25.29, 51.53], "2025-09-17": [38.3, -77.4], "2025-10-01": [38.9, -76.4],
-  "2025-12-19": [35.2, 139.2], "2026-01-30": [40.71, -74.0], "2026-02-20": [38.0, -76.9], "2026-02-28": HURMUZ,
-  "2026-04-08": [27.4, 55.2], "2026-06-16": [36.1, 140.1], "2026-07-08": [35.1, 51.9], "2026-09-16": [39.2, -77.8],
-  "2026-11-03": [38.5, -76.7], "2026-11-20": [37.35, -121.95],
-};
 const monthsLong = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const longDate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${monthsLong[m - 1]} ${y}`; };
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));

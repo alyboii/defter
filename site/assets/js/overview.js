@@ -180,7 +180,7 @@ export function init(S) {
       };
       b.addEventListener("pointerenter", open); b.addEventListener("focus", open);
       b.addEventListener("pointerleave", hideTip); b.addEventListener("blur", hideTip);
-      b.addEventListener("click", () => document.getElementById("ev-" + ev.date)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" }));
+      b.addEventListener("click", () => document.dispatchEvent(new CustomEvent("olay", { detail: ev.date })));
       pinsEl.append(b);
     });
   }

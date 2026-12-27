@@ -42,7 +42,9 @@ async function landMask() {
 }
 
 
-export async function createGlobe(canvas, events) {
+/** box verilirse küre o kutunun içinde yaşar (pano); verilmezse tüm ekranı kaplar (hikâye). */
+export async function createGlobe(canvas, events, { box = null } = {}) {
+  const area = () => (box ? box.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight });
   const small = innerWidth < 760;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
@@ -210,12 +212,12 @@ export async function createGlobe(canvas, events) {
   // --- etkileşim: fareyle sürükleyip döndürme, imleçle hafif eğilme
   const user = { yaw: 0, pitch: 0, tYaw: 0, tPitch: 0, px: 0, py: 0, drag: null, idle: 0 };
   const isUI = (el) => el.closest && el.closest("a,button,input,.lanes,.year-rows");
-  addEventListener("pointerdown", (ev) => {
-    if (ev.pointerType !== "mouse" || ev.button !== 0 || isUI(ev.target)) return;
+  (box ? canvas : window).addEventListener("pointerdown", (ev) => {
+    if ((!box && ev.pointerType !== "mouse") || ev.button !== 0 || isUI(ev.target)) return;
     user.drag = { x: ev.clientX, y: ev.clientY, yaw: user.tYaw, pitch: user.tPitch, moved: 0 };
   });
   addEventListener("pointermove", (ev) => {
-    user.px = (ev.clientX / innerWidth - 0.5) * 2; user.py = (ev.clientY / innerHeight - 0.5) * 2;
+    if (!box) user.px = (ev.clientX / innerWidth - 0.5) * 2, user.py = (ev.clientY / innerHeight - 0.5) * 2;
     if (!user.drag) return;
     const dx = ev.clientX - user.drag.x, dy = ev.clientY - user.drag.y;
     user.drag.moved = Math.max(user.drag.moved, Math.abs(dx) + Math.abs(dy));
@@ -229,6 +231,7 @@ export async function createGlobe(canvas, events) {
   const tmp = new THREE.Vector3(), camDir = new THREE.Vector3();
   function pickAt(x, y) {
     let best = -1, bd = 22 * 22;
+    const a = area();
     pins.forEach((p, i) => {
       if (!p.g.visible || p.shown < 0.5) return;
       p.tip.getWorldPosition(tmp);
@@ -236,7 +239,7 @@ export async function createGlobe(canvas, events) {
       camDir.copy(camera.position).sub(tmp).normalize();
       if (n.dot(camDir) < 0.15) return; // kürenin arkasında
       tmp.project(camera);
-      const sx = (tmp.x + 1) / 2 * innerWidth, sy = (1 - tmp.y) / 2 * innerHeight;
+      const sx = a.left + (tmp.x + 1) / 2 * a.width, sy = a.top + (1 - tmp.y) / 2 * a.height;
       const d = (sx - x) ** 2 + (sy - y) ** 2;
       if (d < bd) { bd = d; best = i; }
     });
@@ -247,13 +250,19 @@ export async function createGlobe(canvas, events) {
   const st = { lat: HOME[0], lon: HOME[1], dist: 4.2, offX: 0.9, offY: 0, passed: -1, active: -1, spin: 0, tint: new THREE.Color(0x338ced) };
   const cur = { rx: 0, ry: 0, dist: 4.2, offX: 0.9, offY: 0 };
   function resize() {
-    const w = innerWidth, h = innerHeight;
+    const { width: w, height: h } = area();
+    if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
-  resize(); addEventListener("resize", resize);
+  resize();
+  if (box) new ResizeObserver(resize).observe(box); else addEventListener("resize", resize);
+  addEventListener("pointercancel", () => { user.drag = null; });
+  let on = !box;
+  if (box) new IntersectionObserver(([e]) => { const was = on; on = e.isIntersecting; if (on && !was) requestAnimationFrame(tick); }).observe(box);
 
   const clock = new THREE.Timer();
   function tick() {
+    if (!on) return;
     clock.update(); const dt = Math.min(0.05, clock.getDelta()), t = clock.getElapsed(), k = 1 - Math.pow(0.0025, dt);
     st.spin += dt * 0.05;
     const tx = THREE.MathUtils.degToRad(st.lat), ty = -THREE.MathUtils.degToRad(st.lon) + (st.active === -1 ? st.spin : 0);
@@ -283,7 +292,7 @@ export async function createGlobe(canvas, events) {
     renderer.render(scene, camera);
     requestAnimationFrame(tick);
   }
-  requestAnimationFrame(tick);
+  if (on) requestAnimationFrame(tick);
 
   return {
     /** Odak: bir olay (index) ya da -1 ile İstanbul. */
